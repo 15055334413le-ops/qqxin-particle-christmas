@@ -1,437 +1,61 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#080d27">
+<meta name="theme-color" content="#101431">
 <title>To.QQ馨</title>
 <style>
-:root{color-scheme:dark;font-family:Georgia,"Songti SC","SimSun",serif;background:#080d27;color:#f6edff}
 *{box-sizing:border-box}
-body{margin:0;height:100svh;overflow:hidden}
-main,canvas{position:absolute;inset:0;width:100%;height:100%}
-canvas{touch-action:pan-y}
-.card{position:absolute;inset:0;pointer-events:none;opacity:0;transform:translateY(12px);transition:opacity 1.3s,transform 1.3s}
-.card.visible{opacity:1;transform:none}
-h1{position:absolute;left:8%;top:38%;margin:0;font-size:clamp(44px,7.4vw,118px);font-weight:400;letter-spacing:-.065em;line-height:1.02;text-shadow:0 0 50px #bda4e780}
-h1::after{content:"";display:block;margin-top:25px;width:76px;height:1px;background:linear-gradient(90deg,#bda4e7,transparent)}
-.controls{position:absolute;display:flex;align-items:center;gap:8px;right:max(24px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom))}
-button{min-height:44px;padding:0 15px;border:1px solid #d1beff55;border-radius:99px;color:#f6edff;background:#111833bf;backdrop-filter:blur(12px);font:13px system-ui;cursor:pointer}
-button:hover,button:focus-visible{background:#494070;outline:none;border-color:#eee0ff}
-.progress{position:absolute;bottom:0;left:0;width:100%;height:2px;background:#bda4e7;transform-origin:left;box-shadow:0 0 14px #bda4e7;opacity:.75}
-[hidden]{display:none!important}
-@media(max-width:660px){h1{left:0;right:0;text-align:center;top:11%;font-size:clamp(46px,13vw,76px)}h1::after{margin:13px auto 0;background:linear-gradient(90deg,transparent,#bda4e7,transparent)}.controls{right:16px;bottom:max(17px,env(safe-area-inset-bottom))}}
-@media(prefers-reduced-motion:reduce){.card{transition:none}}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101431;color:#f9f0ff;color-scheme:dark}
+body{font-family:Georgia,"Songti SC","SimSun",serif}
+#stage,.sky,.shade,canvas{position:absolute;inset:0;width:100%;height:100%}
+.sky{background:linear-gradient(180deg,#080b2424,#181b3994),url("./winter-night.webp") center 46% / cover}
+.aurora{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:var(--haze,.5)}
+.aurora::before{content:"";position:absolute;inset:-26% -25% 23%;transform:translateX(var(--drift,0%)) rotate(var(--sway,0deg));filter:blur(clamp(12px,3.2vw,44px));mix-blend-mode:screen;background:radial-gradient(ellipse 51% 11% at 68% 43%,#a48de17f,transparent 87%),radial-gradient(ellipse 47% 12% at 35% 56%,#739bd773,transparent 85%),radial-gradient(ellipse 39% 9% at 60% 68%,#c7a8ed56,transparent 87%)}
+.aurora::after{content:"";position:absolute;inset:33% -25% -13%;transform:translateX(calc(var(--drift,0%) * -.6));background:radial-gradient(ellipse 50% 13% at 60% 61%,#bda4e75c,transparent),radial-gradient(ellipse 46% 11% at 35% 54%,#85a9e84a,transparent);filter:blur(18px)}
+.atmosphere{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen}
+.atmosphere::before,.atmosphere::after{content:"";position:absolute;inset:0}
+.atmosphere::before{background:radial-gradient(ellipse at 50% 68%,#aaa4ff79,transparent 42%);opacity:var(--blast,0)}
+.atmosphere::after{background:radial-gradient(ellipse 29% 48% at 67% 49%,#ac99f62d,transparent);opacity:var(--stage-glow,0)}
+.shade{pointer-events:none;background:radial-gradient(ellipse at 57% 38%,transparent 45%,#05081999 100%)}
+.title{position:absolute;left:8%;top:38%;pointer-events:none;opacity:0;transition:opacity 650ms}
+.title.visible{opacity:1}
+.blessing{margin:20px 0 0;color:#f1e2fb;font-family:"Songti SC","Noto Serif CJK SC","Microsoft YaHei",serif;font-size:clamp(13px,1.36vw,19px);line-height:1.85;letter-spacing:.07em;text-shadow:0 2px 15px #120e39,0 1px 4px #14142d}
+.blessing span{display:block;opacity:0;transform:translateY(7px);}
+@media(max-width:660px){.blessing{margin-top:9px;line-height:1.68;letter-spacing:.025em}.dock button{padding-inline:9px}}
+@media(prefers-reduced-motion:reduce){.blessing span{transition:none!important}}
+.finished canvas{cursor:grab;touch-action:none}
+.finished canvas:active{cursor:grabbing}
+.title h1{background-image:linear-gradient(112deg,#c6bae9 2%,#f8ecff 24%,#b8cbf5 34%,#696797 40%,#c3c9ff 43%,#fffafd 46%,#edf3ff 48%,#b4a1ef 51%,#7a78a4 56%,#e6d7fb 64%,#c6bae9 98%);background-size:310% 100%;background-position:var(--letter-light,96%) 50%;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 16px #bda4e766)}
+@media(prefers-reduced-motion:reduce){.title h1{background-position:50% 50%}}
+
+.finished .dock{padding-inline:12px}
+.rule{position:relative}
+.rule::before{content:"";position:absolute;width:5px;height:5px;left:0;top:-2px;background:#e8d7ff;transform:rotate(45deg);box-shadow:0 0 13px #bda4e7}
+h1{font-weight:400;font-size:clamp(46px,8.5vw,132px);letter-spacing:-.07em;margin:0;text-shadow:0 2px 40px #bda4e7ad}
+.rule{display:block;width:96px;height:1px;margin-top:25px;background:linear-gradient(90deg,#cbb5f2,transparent)}
+.dock{position:absolute;display:flex;align-items:center;gap:4px;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px;border:1px solid #cfbeff49;border-radius:32px;background:#171d3aba;backdrop-filter:blur(18px);box-shadow:0 12px 40px #05071f80}
+button{border:0;border-radius:24px;color:inherit;background:transparent;min-height:42px;min-width:48px;padding:0 14px;font:13px system-ui;white-space:nowrap;cursor:pointer}
+button:hover,button:focus-visible{background:#bda4e732;outline:1px solid #bda4e7}
+.timeline{appearance:none;width:clamp(68px,17vw,170px);height:6px;border:0;border-radius:99px;--played:0%;background:linear-gradient(90deg,#d7c3ff var(--played),#d3bdff32 var(--played));margin:0 8px;cursor:pointer}
+.timeline:disabled{cursor:default}
+.timeline::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:#f5eaff;box-shadow:0 0 10px #cbb6f4}
+.timeline:disabled::-webkit-slider-thumb{width:0;height:0}
+.timeline:focus-visible{outline:2px solid #e7d4ff;outline-offset:5px}
+button[hidden]{display:none}
+.error{position:absolute;inset:auto 16px 110px;text-align:center;font:15px system-ui}
+@media(max-width:660px){.title{left:5%;right:5%;top:9%;text-align:center}h1{font-size:clamp(45px,13vw,76px)}.rule::before{left:calc(50% - 2px)}.rule{margin:12px auto;background:linear-gradient(90deg,transparent,#cbb5f2,transparent)}}
+@media(prefers-reduced-motion:reduce){.title{transition:none}}
 </style>
-</head>
-<body>
-<main>
-<canvas aria-hidden="true"></canvas>
-<div class="card"><h1>To.QQ馨</h1></div>
-<div class="controls"><button type="button" id="skip">跳过片头</button><button type="button" id="replay" hidden>重播片头</button></div>
-<div class="progress" aria-hidden="true"></div>
+<main id="stage" aria-label="To.QQ馨">
+<div class="sky" aria-hidden="true"></div>
+<div class="aurora" aria-hidden="true"></div>
+<div class="atmosphere" aria-hidden="true"></div>
+<div class="shade" aria-hidden="true"></div>
+<div class="title"><h1>To.QQ馨</h1><span class="rule"></span><p class="blessing"><span>圣诞是冬的来信，而你是我的惊喜。</span><span>愿你喜欢的事都有回应，想见的人都能见到。</span><span>这个冬天，愿你每天都能遇见一点喜欢的事。</span></p></div>
+<div class="dock"><button id="play" type="button">暂停</button><input id="timeline" class="timeline" type="range" min="0" max="31" step="0.05" value="0" aria-label="动画进度" disabled><button id="lights" type="button" hidden>重放灯光</button><button id="music" type="button" aria-pressed="true">关闭声音</button></div>
+<p class="error" hidden>此浏览器无法加载 3D 场景。可以观看完整动画视频。</p>
 </main>
-<script>
-'use strict';
-
-const canvas = document.querySelector('canvas');
-const ctx = canvas.getContext('2d');
-const card = document.querySelector('.card');
-const skip = document.querySelector('#skip');
-const replay = document.querySelector('#replay');
-const progress = document.querySelector('.progress');
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const TAU = Math.PI * 2;
-const scenery = new Image();
-scenery.src = './winter-night.webp';
-const sleighArt = new Image();
-sleighArt.src = './sleigh.webp';
-const ready = image => image.complete && image.naturalWidth > 0;
-const duration = 16;
-const clamp = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
-const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (a, b, x) => {
-  const t = clamp((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-let seed = 1125;
-const rand = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
-const stars = Array.from({length: 380}, () => [rand(), rand(), rand(), rand()]);
-const snow = Array.from({length: 115}, () => [rand(), rand(), rand()]);
-const boughs = Array.from({length: 2850}, () => {
-  const y = rand(), angle = rand() * TAU;
-  const tier = (y * 8) % 1;
-  const radius = (1 - y) * (.62 + tier * .34) * (.35 + .65 * Math.sqrt(rand()));
-  return { y, angle, radius, phase: rand(), size: rand(), tint: rand() };
-});
-const ribbon = Array.from({length: 720}, (_, i) => {
-  const y = i / 720;
-  return {y, angle: y * TAU * 5.2, radius: (1 - y) * .98, phase: rand(), size: .59, tint: i % 7 ? .7 : .99};
-});
-const pinlights = [...boughs, ...ribbon];
-let w, h, dpr, narrow;
-let started = performance.now();
-let finished = false;
-let pointer = 0, orbit = 0;
-let t = 0;
-let last = 0;
-
-function resize() {
-  w = innerWidth;
-  h = innerHeight;
-  narrow = w <= 660;
-  dpr = Math.min(devicePixelRatio || 1, 1.8);
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-addEventListener('resize', resize);
-addEventListener('pointermove', event => { pointer = event.clientX / w - .5; });
-addEventListener('pointerout', event => { if (!event.relatedTarget) pointer = 0; });
-resize();
-
-function halo(x, y, r, color, end = 'transparent') {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, color);
-  g.addColorStop(1, end);
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
-}
-function line(points, color, width) {
-  ctx.beginPath();
-  ctx.moveTo(...points[0]);
-  points.slice(1).forEach(point => ctx.lineTo(...point));
-  ctx.lineWidth = width;
-  ctx.strokeStyle = color;
-  ctx.stroke();
-}
-function shape(color, path) {
-  ctx.beginPath();
-  path(ctx);
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-function oval(x, y, rx, ry, color) {
-  shape(color, p => p.ellipse(x, y, rx, ry, 0, 0, TAU));
-}
-function glint(x, y, r, color) {
-  shape(color, p => {
-    p.moveTo(x, y - r);
-    p.quadraticCurveTo(x + r * .13, y - r * .13, x + r * .68, y);
-    p.quadraticCurveTo(x + r * .13, y + r * .13, x, y + r);
-    p.quadraticCurveTo(x - r * .13, y + r * .13, x - r * .68, y);
-    p.quadraticCurveTo(x - r * .13, y - r * .13, x, y - r);
-  });
-}
-
-function landscape(time, pan, tilt, cx, ground) {
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#070a20');
-  sky.addColorStop(.58, '#151937');
-  sky.addColorStop(1, '#303858');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
-  halo(w * .72, h * .57, Math.max(w,h) * .66, '#566fbb57');
-  halo(w * .2, h * .27, Math.max(w,h) * .42, '#72609e2d');
-  if (ready(scenery)) {
-    const push = smooth(3.6, 6.5, time) * (1-smooth(7.3,13,time));
-    const scale = Math.max(w / scenery.width, h / scenery.height) * (1.13 + push*.3);
-    const sw = scenery.width * scale;
-    const sh = scenery.height * scale;
-    const px = (w-sw) * (narrow ? .65 : .5) + pan*.36;
-    const py = (h-sh) * (.57+push*.31) + tilt*.13;
-    ctx.drawImage(scenery,px,py,sw,sh);
-    ctx.fillStyle = '#0b0c2968';
-    ctx.fillRect(0,0,w,h);
-  }
-  const moonX = w * (narrow ? .77 : .24) + pan * .16;
-  const moonY = h * .22 + tilt * .24;
-  const moonR = Math.min(w, h) * .087;
-  if (!ready(scenery)) {
-  halo(moonX, moonY, moonR * 3.1, '#bda4e741');
-  const moon = ctx.createLinearGradient(moonX - moonR, moonY - moonR, moonX + moonR, moonY + moonR);
-  moon.addColorStop(0, '#e8daff');
-  moon.addColorStop(1, '#869ed2');
-  oval(moonX, moonY, moonR, moonR, moon);
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(moonX, moonY, moonR, moonR, 0, 0, TAU);
-  ctx.clip();
-  oval(moonX + moonR * .71, moonY - moonR * .38, moonR, moonR, '#11152f');
-  ctx.restore();
-  }
-
-  for (const [x, y, a, s] of stars) {
-    const px = x * w + pan * (.09 + s * .13), py = y * h * .82 + tilt * .25;
-    const alpha = (.32 + .26 * Math.sin(time * 1.5 + x * 45)) * a;
-    ctx.fillStyle = 'rgba(221,226,255,' + alpha + ')';
-    ctx.fillRect(px, py, .65 + s * 1.7, .65 + s * 1.7);
-    if (a > .98) glint(px, py, s * 7 + 2, '#d5ddff8c');
-  }
-  if (!ready(scenery)) {
-  for (let layer = 0; layer < 3; layer++) {
-    shape(['#1b2444','#151e39','#101a32'][layer], p => {
-      p.moveTo(0, h);
-      for (let x = -30; x < w + 32; x += 5) {
-        const f = (x - pan * (.4 + layer * .24)) / w;
-        const ridge = Math.sin(f * 11.6 + layer * 2) * .42 + Math.sin(f * 22 + layer * 3) * .24 + Math.sin(f * 51 + layer * 9) * .08;
-        p.lineTo(x, h * (.68 + layer * .055 + ridge * (.2 - layer * .024)) + tilt * .48);
-      }
-      p.lineTo(w + 32, h);
-    });
-  }
-  const lake = ctx.createLinearGradient(0, ground - h * .052, 0, h);
-  lake.addColorStop(0, '#202949');
-  lake.addColorStop(1, '#111833');
-  shape(lake, p => {
-    p.moveTo(0, h);
-    p.lineTo(0, ground + h * .015);
-    p.quadraticCurveTo(w * .46, ground - h * .12, w, ground - h * .04);
-    p.lineTo(w, h);
-  });
-  }
-  ctx.save();
-  ctx.translate(cx, ground);
-  ctx.scale(1, .2);
-  halo(0, 0, Math.min(w, h) * .49, '#85a9e84a');
-  ctx.restore();
-}
-function sleighPath(u) {
-  const x = narrow ? [.92,.66,.72,-.82] : [.92,.67,.88,-.49];
-  const y = [.16,.08,.67,.35];
-  const cubic = p => (1-u)**3*p[0] + 3*(1-u)**2*u*p[1] + 3*(1-u)*u*u*p[2] + u**3*p[3];
-  return [cubic(x)*w, cubic(y)*h, mix(.16, Math.min(w / 560, 1.25), smooth(0,.64,u)) * (1 - .28 * smooth(.69,1,u))];
-}
-function sleigh(time) {
-  const u = clamp((time - .35) / 5.1);
-  if (u >= 1) return;
-  const [x,y,s] = sleighPath(u);
-  for (let i = 1; i <= 52; i++) {
-    const v = u - i * .0046;
-    if (v < 0) break;
-    const [tx, ty, ts] = sleighPath(v);
-    const fade = 1 - i / 53;
-    const dx = Math.sin(i * 11.78) * (3 + i * .4) * ts;
-    const dy = Math.sin(i * 21.3) * (4 + i * .35) * ts;
-    ctx.globalAlpha = fade * .8;
-    glint(tx + 75 * ts + dx, ty + 15 * ts + dy, (3 + i % 5) * ts, i % 3 ? '#bda4e7' : '#deefff');
-  }
-  ctx.globalAlpha = smooth(0,.07,u);
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(s,s);
-  ctx.rotate(-.045 + Math.sin(u * 5) * .15);
-  halo(0, 5, 150, '#c9a4fb34');
-  if (ready(sleighArt)) {
-    const width = 342;
-    const height = width * sleighArt.naturalHeight / sleighArt.naturalWidth;
-    ctx.drawImage(sleighArt, -255, -height*.67, width, height);
-    ctx.restore();
-    ctx.globalAlpha = 1;
-    return;
-  }
-  const runner = '#f3c5a6';
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  line([[-81,42],[-61,35],[-42,45],[68,45],[83,36]],runner,4);
-  line([[-36,26],[-31,44],[46,44],[51,27]],runner,3);
-  shape('#491d48', p => {
-    p.moveTo(-78,1); p.bezierCurveTo(-49,26,-21,12,3,14);
-    p.bezierCurveTo(38,16,64,11,64,-15); p.quadraticCurveTo(92,-13,83,12);
-    p.quadraticCurveTo(74,34,48,34); p.lineTo(-44,34); p.quadraticCurveTo(-72,29,-78,1);
-  });
-  shape('#b04b79', p => {
-    p.moveTo(-78,1); p.bezierCurveTo(-39,28,58,16,66,-13);
-    p.quadraticCurveTo(83,-16,84,-6);p.bezierCurveTo(72,27,-52,40,-78,1);
-  });
-  oval(43,-17,26,25,'#6d5795');
-  oval(-10,-17,30,27,'#9b3a69');
-  oval(-28,-31,11,6,'#e9d7e8');
-  oval(-15,-49,15,17,'#eed0ce');
-  shape('#f9ebf8', p => {
-    p.moveTo(-29,-52); p.quadraticCurveTo(-21,-40,-7,-42);
-    p.quadraticCurveTo(-3,-31,-11,-26); p.quadraticCurveTo(-36,-31,-29,-52);
-  });
-  shape('#bc4774', p => {
-    p.moveTo(-33,-53);p.quadraticCurveTo(-28,-86,5,-70);p.lineTo(11,-59);p.quadraticCurveTo(-14,-69,-29,-51);
-  });
-  line([[-33,-51],[-22,-58],[-9,-61],[-1,-60]],'#f8e5f3',5);
-  oval(11,-59,5.5,5.5,'#f8e5f3');
-  line([[-17,-25],[-39,-16],[-50,-22]],'#b64e7a',9);
-  oval(-51,-22,6,5,'#e8d7ed');
-  for (let i = 0; i < 2; i++) {
-    const rx = -137 - i * 64;
-    const ry = -9 - i * 11 + Math.sin(time * 9 - i) * 5;
-    const coat = i ? '#b288a4' : '#c29bb2';
-    line([[-50,-22],[rx + 26,ry - 4],[rx - 11,ry - 15]],'#e3c1d3',1.35);
-    oval(rx,ry,22,9,coat);
-    line([[rx-11,ry],[rx-18,ry-15],[rx-25,ry-17]],coat,8);
-    oval(rx-25,ry-16,9,4.8,coat);
-    oval(rx-33,ry-16,3.5,2.8,'#ffd2c6');
-    line([[rx-20,ry-19],[rx-16,ry-31],[rx-19,ry-36]],'#edc8c7',2);
-    line([[rx-16,ry-29],[rx-10,ry-32]],'#edc8c7',1.8);
-    const stride = Math.sin(time * 13 - i)*9;
-    line([[rx-10,ry+4],[rx-14+stride,ry+13],[rx-20+stride,ry+17]],coat,3.5);
-    line([[rx+12,ry+5],[rx+19-stride,ry+11],[rx+24-stride,ry+14]],coat,3.5);
-  }
-  ctx.restore();
-  ctx.globalAlpha = 1;
-}
-
-const release = 3.75;
-const impact = 6.35;
-const impactSnow = Array.from({length: 105}, () => [rand(),rand(),rand(),rand()]);
-function snowfallBurst(time,cx,ground) {
-  const dt = time - impact;
-  if (dt < 0 || dt > 1.6) return;
-  for (const [angle, speed, size, lift] of impactSnow) {
-    const distance = speed*dt*Math.min(w,h)*.44;
-    const x = cx + Math.cos(angle*TAU)*distance;
-    const y = ground + Math.sin(angle*TAU)*distance*.24 - Math.max(0,dt*(lift*160)-dt*dt*126);
-    ctx.globalAlpha = (1-dt/1.6)**2*(.28+size*.58);
-    oval(x,y,1+size*2,1+size*2,'#d9e5ff');
-  }
-  ctx.globalAlpha = 1;
-}
-const unfold = 8.05;
-function giftPose(time, cx, ground) {
-  const [sx,sy,ss] = sleighPath((release - .35) / 5.1);
-  const fall = clamp((time - release)/(impact-release));
-  const landed = Math.max(0, time-impact);
-  return [
-    mix(sx + 40*ss, cx, 1-(1-fall)**2),
-    mix(sy + 8*ss, ground, fall**1.75) - (landed < .58 ? Math.abs(Math.sin(landed / .58 * TAU)) * 16 * (1-landed/.58) : 0),
-    Math.min(w,h) * mix(.019,.042,fall),
-    Math.sin(fall * 9) * (1-fall) * .75
-  ];
-}
-function gift(time, cx, ground) {
-  if(time < release) return;
-  const [x,y,s,rotation] = giftPose(time,cx,ground);
-  const open = smooth(unfold,unfold+.75,time);
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.rotate(rotation);
-  if (time > impact) halo(0,-s,s*5.5,'rgba(189,164,231,'+(.12+.35*open*(1-smooth(11,16,time)))+')');
-  shape('#8164ac', p => {p.moveTo(-s,0);p.lineTo(-s,-s*1.28);p.lineTo(s*.56,-s*1.28);p.lineTo(s*.56,0);});
-  shape('#494881', p => {p.moveTo(s*.56,0);p.lineTo(s,-s*.32);p.lineTo(s,-s*1.56);p.lineTo(s*.56,-s*1.28);});
-  ctx.fillStyle='#d0b8ec';ctx.fillRect(-s*.35,-s*1.28,s*.32,s*1.28);
-  ctx.save();
-  ctx.translate(-s*.25*open,-s*1.28-s*1.2*Math.sin(open*Math.PI*.78));
-  ctx.rotate(open*-.42);
-  shape('#bda4e7',p=>{p.moveTo(-s*1.08,0);p.lineTo(s*.62,0);p.lineTo(s*1.08,-s*.32);p.lineTo(-s*.62,-s*.32);});
-  ctx.fillStyle='#927abf';ctx.fillRect(-s*1.08,0,s*1.7,s*.23);
-  ctx.strokeStyle='#f2dbf1';ctx.lineWidth=s*.085;
-  ctx.beginPath();ctx.moveTo(-s*.2,-s*.16);ctx.bezierCurveTo(-s*1.12,-s*.67,-s*.67,-s*.96,-s*.2,-s*.16);ctx.bezierCurveTo(s*.45,-s*1.08,s*.7,-s*.43,-s*.2,-s*.16);ctx.stroke();
-  ctx.restore();
-  ctx.restore();
-}
-function shockwave(time,x,y,at,scale){
-  const f=(time-at)/1.25;
-  if(f<=0||f>=1)return;
-  ctx.globalAlpha=(1-f)**2*.9;
-  ctx.beginPath();ctx.ellipse(x,y,(.08+f)*scale,(.08+f)*scale*.18,0,0,TAU);
-  ctx.strokeStyle='#c7d6ff';ctx.lineWidth=1.5;ctx.stroke();
-  ctx.globalAlpha=1;
-}
-function tree(time, cx, ground, height) {
-  if(time<unfold)return;
-  const local=time-unfold;
-  const reveal=smooth(0,1.2,local);
-  const rotation = (reduced.matches ? 0 : time * .105) + orbit * .46 + 1.6 * (1-smooth(0,5,local));
-  const radius=Math.min(height*.43, w*.44);
-  const colors=['#85a9e8','#bda4e7','#dbbaf6','#e9f1ff'];
-  ctx.save();
-  ctx.globalCompositeOperation='lighter';
-  halo(cx,ground-height*.52,height*.76,'rgba(131,142,230,'+(.13*smooth(0,5,local))+')');
-  for(const p of pinlights){
-    const born = local-p.phase*1.9-p.y*1.65;
-    if(born<0)continue;
-    const rise = smooth(0,2.3,born);
-    const lock = smooth(.3,3.6,born);
-    const py = mix(0,.07+.93*p.y,rise);
-    const spinAngle = p.angle+rotation+(1-lock)*(born*3.5+p.phase*2);
-    const spiral = .37*Math.sin(rise*Math.PI)+.13*rise;
-    const r = mix(spiral,p.radius,lock);
-    const depth=Math.sin(spinAngle)*r;
-    const perspective=1/(1-depth*.34);
-    const x=cx+Math.cos(spinAngle)*r*radius*perspective;
-    const y=ground-py*height*perspective+depth*radius*.19;
-    const size=(.45+p.size*1.95)*perspective*Math.max(.72,height/530);
-    const tint=Math.min(3,Math.floor(p.tint*4));
-    const twinkle = reduced.matches ? .63 : .62+.3*Math.sin(time*(2.2+p.size*3)+p.angle*8);
-    ctx.globalAlpha=clamp((.27+twinkle*.55+depth*.12)*smooth(0,.4,born)*reveal);
-    ctx.fillStyle=colors[tint];
-    ctx.fillRect(x,y,size,size);
-    if(p.size>.985 && lock>.6)glint(x,y,size*2.8,colors[tint]);
-    if(p.phase<.11 && lock>.55){
-      ctx.globalAlpha*=.17;
-      ctx.fillRect(x,ground+(ground-y)*.125,size*1.2,size*.71);
-    }
-  }
-  ctx.globalAlpha=smooth(4.6,6.3,local);
-  halo(cx,ground-height,height*.24,'#c9bbff74');
-  const flare=height*(.044+.003*Math.sin(time*2.5));
-  glint(cx,ground-height,flare,'#e6ddff');
-  glint(cx,ground-height,flare*.43,'#ffffff');
-  ctx.restore();
-}
-function render(now) {
-  const elapsed = (now-started)/1000;
-  t = reduced.matches ? duration : elapsed;
-  const arrival=smooth(0,4.5,t);
-  const landing=smooth(3.5,6.35,t);
-  const pullback=smooth(7.5,13.5,t);
-  const settle=smooth(13,16,t);
-  orbit += (pointer-orbit)*.045;
-  const pan = w*(.045*arrival-.11*landing+.065*pullback)+orbit*10;
-  const tilt = h*(-.045*arrival+.1*landing-.055*pullback);
-  const targetX=narrow?.5:.685;
-  const cx=w*mix(.52,targetX,settle)+orbit*8;
-  const ground=h*(narrow?.85:.825)+h*.032*landing*(1-pullback);
-  const height=Math.min(h*(narrow?.57:.655),w*(narrow?1.25:.64))*mix(.8,1,pullback);
-  landscape(t,pan,tilt,cx,ground);
-  sleigh(t);
-  shockwave(t,cx,ground,impact,Math.min(w,h)*.5);
-  shockwave(t,cx,ground,unfold,Math.min(w,h)*.65);
-  gift(t,cx,ground);
-  snowfallBurst(t,cx,ground);
-  tree(t,cx,ground,height);
-  const vignette = ctx.createRadialGradient(w*.54,h*.45,Math.min(w,h)*.27,w*.5,h*.5,Math.hypot(w,h)*.57);
-  vignette.addColorStop(0,'transparent');
-  vignette.addColorStop(1,'#0607159a');
-  ctx.fillStyle=vignette;
-  ctx.fillRect(0,0,w,h);
-  for(const [x,y,s] of snow){
-    const ny=(y+(reduced.matches?0:t)*(.014+s*.048))%1;
-    const nx=x*w+Math.sin(y*32+(reduced.matches?0:t)*.7)*(4+s*26);
-    ctx.globalAlpha=.12+s*.41;
-    oval(nx,ny*h,.4+s*1.95,.4+s*1.95,'#dbe7ff');
-  }
-  ctx.globalAlpha=1;
-  const done=t>=duration;
-  if(done!==finished || !last){
-    finished=done;
-    card.classList.toggle('visible',done);
-    skip.hidden=done;
-    replay.hidden=!done;
-    progress.hidden=done;
-  }
-  progress.style.transform='scaleX('+clamp(t/duration)+')';
-  last=now;
-  requestAnimationFrame(render);
-}
-skip.onclick=()=>{started=performance.now()-duration*1000;replay.hidden=false;replay.focus();};
-replay.onclick=()=>{
-  if(reduced.matches)return;
-  started=performance.now();
-  skip.hidden=false;
-  skip.focus();
-};
-function motionPreference(){ replay.disabled=reduced.matches; }
-reduced.addEventListener('change',motionPreference);
-motionPreference();
-requestAnimationFrame(render);
-</script>
-</body>
+<script src="./models.js" defer></script>
+<script src="./scene.js" defer></script>
 </html>
