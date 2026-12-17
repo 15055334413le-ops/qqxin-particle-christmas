@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
@@ -133,9 +133,157 @@ scene.fog = new T.FogExp2('#0c1126', 0.0082);
 
 const camera = new T.PerspectiveCamera(40, 1, 0.1, 220);
 
-// Post-processing with Depth of Field (BokehPass) + UnrealBloomPass for cinematic look
+// Custom Cinematic Depth-of-Field Pass:
+// - 28-tap Golden-Angle Vogel disk (zero concentric ringing)
+// - Depth-aware foreground bleed rejection (zero ghost halo around reindeer/tree/QQxin)
+// - Crisp focal deadzone around hero subject + creamy highlight-weighted background bokeh
+class CinematicDOFPass extends Pass {
+  constructor(sceneRef, cameraRef) {
+    super();
+    this.scene = sceneRef;
+    this.camera = cameraRef;
+    this._depthTarget = new T.WebGLRenderTarget(1, 1, {
+      minFilter: T.NearestFilter,
+      magFilter: T.NearestFilter,
+      type: T.HalfFloatType,
+    });
+    this._depthMat = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, blending: T.NoBlending });
+    this._oldClearColor = new T.Color();
+    this.uniforms = {
+      tDiffuse: { value: null },
+      tDepth: { value: this._depthTarget.texture },
+      uResolution: { value: new T.Vector2(1, 1) },
+      uNear: { value: cameraRef.near },
+      uFar: { value: cameraRef.far },
+      uFocus: { value: 16.0 },
+      uFocalBand: { value: 5.5 },
+      uRange: { value: 26.0 },
+      uMaxBlur: { value: 7.5 },
+    };
+    this._mat = new T.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        #include <packing>
+        uniform sampler2D tDiffuse;
+        uniform sampler2D tDepth;
+        uniform vec2 uResolution;
+        uniform float uNear;
+        uniform float uFar;
+        uniform float uFocus;
+        uniform float uFocalBand;
+        uniform float uRange;
+        uniform float uMaxBlur;
+        varying vec2 vUv;
+
+        float readLinearDepth(vec2 coord) {
+          float fragCoordZ = unpackRGBAToDepth(texture2D(tDepth, coord));
+          float viewZ = perspectiveDepthToViewZ(fragCoordZ, uNear, uFar);
+          return -viewZ;
+        }
+
+        float computeCoC(float depth) {
+          // Smooth background-biased Circle of Confusion with a crisp deadzone around the hero subject
+          float distPast = max(0.0, depth - (uFocus + uFocalBand));
+          float bgCoc = smoothstep(0.0, uRange, distPast);
+          float distFront = max(0.0, (uFocus - uFocalBand * 0.75) - depth);
+          float fgCoc = smoothstep(0.0, uFocus * 0.65, distFront) * 0.35;
+          return clamp(max(bgCoc, fgCoc), 0.0, 1.0);
+        }
+
+        void main() {
+          vec4 centerCol = texture2D(tDiffuse, vUv);
+          float centerDepth = readLinearDepth(vUv);
+          float centerCoc = computeCoC(centerDepth);
+
+          // Fast exit for crisp in-focus foreground pixels (reindeer, sleigh, tree, QQxin, snowman)
+          if (centerCoc < 0.02) {
+            gl_FragColor = centerCol;
+            return;
+          }
+
+          vec2 texel = 1.0 / uResolution;
+          float radiusPx = centerCoc * uMaxBlur;
+          const int TAPS = 28;
+          const float GOLDEN_ANGLE = 2.39996323;
+
+          vec3 accum = centerCol.rgb;
+          float totalW = 1.0;
+
+          for (int i = 1; i <= TAPS; i++) {
+            float fi = float(i);
+            float r = sqrt((fi - 0.5) / float(TAPS)) * radiusPx;
+            float theta = fi * GOLDEN_ANGLE;
+            vec2 offset = vec2(cos(theta), sin(theta)) * r * texel;
+            vec2 sampleUv = clamp(vUv + offset, vec2(0.001), vec2(0.999));
+
+            float sDepth = readLinearDepth(sampleUv);
+            float sCoc = computeCoC(sDepth);
+
+            // Reject crisp foreground pixels from bleeding out into blurred background!
+            float bleedGuard = (sDepth < centerDepth - 1.2) ? smoothstep(0.05, 0.35, sCoc) : 1.0;
+            vec3 sCol = texture2D(tDiffuse, sampleUv).rgb;
+            float luma = dot(sCol, vec3(0.299, 0.587, 0.114));
+            // Subtle highlight-weighted creamy bokeh for warm cabin windows & lamps
+            float bokehBoost = 1.0 + smoothstep(0.65, 1.4, luma) * 1.15 * centerCoc;
+            float w = bleedGuard * bokehBoost;
+            accum += sCol * w;
+            totalW += w;
+          }
+
+          vec3 blurred = accum / totalW;
+          gl_FragColor = vec4(mix(centerCol.rgb, blurred, smoothstep(0.02, 0.14, centerCoc)), centerCol.a);
+        }
+      `,
+    });
+    this._fsQuad = new FullScreenQuad(this._mat);
+  }
+
+  setSize(w, h) {
+    this._depthTarget.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+    this.uniforms.uResolution.value.set(Math.max(1, w), Math.max(1, h));
+  }
+
+  render(rendererRef, writeBuffer, readBuffer) {
+    // Render crisp depth map of opaque 3D geometry
+    const oldOverride = this.scene.overrideMaterial;
+    const oldBg = this.scene.background;
+    this.scene.overrideMaterial = this._depthMat;
+    this.scene.background = null;
+    rendererRef.getClearColor(this._oldClearColor);
+    const oldAlpha = rendererRef.getClearAlpha();
+    const oldAutoClear = rendererRef.autoClear;
+    rendererRef.autoClear = false;
+    rendererRef.setClearColor(0xffffff, 1.0);
+    rendererRef.setRenderTarget(this._depthTarget);
+    rendererRef.clear();
+    rendererRef.render(this.scene, this.camera);
+
+    this.scene.overrideMaterial = oldOverride;
+    this.scene.background = oldBg;
+    rendererRef.setClearColor(this._oldClearColor, oldAlpha);
+    rendererRef.autoClear = oldAutoClear;
+
+    this.uniforms.tDiffuse.value = readBuffer.texture;
+    if (this.renderToScreen) {
+      rendererRef.setRenderTarget(null);
+    } else {
+      rendererRef.setRenderTarget(writeBuffer);
+      if (this.clear) rendererRef.clear();
+    }
+    this._fsQuad.render(rendererRef);
+  }
+}
+
+// Post-processing with Custom Cinematic DOF + UnrealBloomPass
 let composer;
-let bokehPass;
+let dofPass;
 let bloomPass;
 function setupComposer(w, h, pr) {
   const rtOptions = { type: T.HalfFloatType, samples: 4 };
@@ -147,12 +295,9 @@ function setupComposer(w, h, pr) {
   }
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
-  bokehPass = new BokehPass(scene, camera, {
-    focus: 16.0,
-    aperture: 0.00028,
-    maxblur: 0.0068,
-  });
-  composer.addPass(bokehPass);
+  dofPass = new CinematicDOFPass(scene, camera);
+  dofPass.setSize(w, h);
+  composer.addPass(dofPass);
   bloomPass = new UnrealBloomPass(new T.Vector2(w, h), 0.25, 0.48, 0.86);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
@@ -3302,7 +3447,7 @@ function render(t) {
   }, starTopper.visible);
 
   // Dynamic cinematic Depth-of-Field auto-focus tracking (sleigh -> hero gift -> close-up QQxin knock -> Christmas tree)
-  if (bokehPass) {
+  if (dofPass) {
     const shipDist = camera.position.distanceTo(ship);
     const boxDist = camera.position.distanceTo(dropped.g.position);
     const treeFocusPos = V(center.x, 3.6, center.z);
@@ -3311,9 +3456,11 @@ function render(t) {
     const toTree = ease(burstTime, 25.5, t);
     let focusDist = lerp(lerp(shipDist, boxDist, toBox), treeDist, toTree);
     focusDist = lerp(focusDist, 3.15, qqxinCloseupBlend);
-    bokehPass.uniforms['focus'].value = Math.max(2.5, focusDist);
-    bokehPass.uniforms['aperture'].value = lerp(lerp(0.00032, 0.00022, toTree), 0.00036, qqxinCloseupBlend);
-    bokehPass.uniforms['maxblur'].value = lerp(lerp(0.0074, 0.0052, toTree), 0.0068, qqxinCloseupBlend);
+    dofPass.uniforms.uFocus.value = Math.max(2.2, focusDist);
+    // Wide crisp focal deadzone around sleigh/tree; tight shallow DOF during QQxin close-up knock!
+    dofPass.uniforms.uFocalBand.value = lerp(lerp(4.5, 6.2, toTree), 1.4, qqxinCloseupBlend);
+    dofPass.uniforms.uRange.value = lerp(lerp(22.0, 28.0, toTree), 12.0, qqxinCloseupBlend);
+    dofPass.uniforms.uMaxBlur.value = lerp(lerp(8.5, 6.8, toTree), 10.5, qqxinCloseupBlend);
   }
 
   // Subtle dynamic bloom boost on burst & runner arrival
@@ -3443,7 +3590,7 @@ function resize() {
   composer.setSize(innerWidth, innerHeight);
   if (bloomPass) bloomPass.resolution.set(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
-  if (bokehPass) bokehPass.uniforms['aspect'].value = camera.aspect;
+  if (dofPass) dofPass.setSize(innerWidth, innerHeight);
   const px = innerHeight * pr;
   skyStarMat.uniforms.pixels.value = px;
   fwMat.uniforms.pixels.value = px;
