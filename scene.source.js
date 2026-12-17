@@ -18,7 +18,6 @@ const fireworkBtn = document.querySelector('#firework');
 const aurora = document.querySelector('.aurora');
 const atmosphere = document.querySelector('.atmosphere');
 const blessingLines = [...document.querySelectorAll('.blessing span')];
-const music = document.querySelector('#music');
 const giftModal = document.querySelector('#gift-modal');
 const giftBadge = document.querySelector('#gift-badge');
 const giftTitle = document.querySelector('#gift-title');
@@ -3106,33 +3105,30 @@ function resize() {
 }
 
 function sync() {
-  play.textContent = elapsed >= duration ? '重播' : paused ? '继续' : '暂停';
-  lights.hidden = elapsed < duration || reduced.matches;
-  fireworkBtn.hidden = elapsed < duration || reduced.matches;
-  stage.classList.toggle('finished', elapsed >= duration);
+  const done = elapsed >= duration;
+  play.hidden = !done;
+  lights.hidden = !done || reduced.matches;
+  fireworkBtn.hidden = !done || reduced.matches;
+  stage.classList.toggle('finished', done);
 }
 
 play.onclick = () => {
-  if (elapsed >= duration) {
-    elapsed = 0;
-    paused = false;
-    viewerAngle = 0;
-    viewerVelocity = 0;
-    viewerPitch = 0;
-    targetPitch = 0;
-    idleStart = 0;
-    lightReplay = 26.12;
-    nextAutoFirework = 28.0;
-    sparkle = undefined;
-    ambientActive = false;
-    ambient.currentTime = 0;
-    closeGiftCard();
-    for (const bg of baseGifts) { bg.opened = false; bg.openProgress = 0; }
-    for (const l of lanternPool) { l.active = false; l.g.visible = false; }
-    for (const b of fwBursts) { b.active = false; }
-  } else {
-    paused = !paused;
-  }
+  elapsed = 0;
+  paused = false;
+  viewerAngle = 0;
+  viewerVelocity = 0;
+  viewerPitch = 0;
+  targetPitch = 0;
+  idleStart = 0;
+  lightReplay = 26.12;
+  nextAutoFirework = 28.0;
+  sparkle = undefined;
+  ambientActive = false;
+  ambient.currentTime = 0;
+  closeGiftCard();
+  for (const bg of baseGifts) { bg.opened = false; bg.openProgress = 0; }
+  for (const l of lanternPool) { l.active = false; l.g.visible = false; }
+  for (const b of fwBursts) { b.active = false; }
   sync();
   syncAudio();
 };
@@ -3160,18 +3156,7 @@ renderer.domElement.addEventListener('keydown', event => {
   viewerVelocity += event.key === 'ArrowLeft' ? 0.042 : -0.042;
 });
 
-function showSoundState() {
-  const active = soundEnabled && !awaitingGesture;
-  music.textContent = active ? '关闭声音' : '开启声音';
-  music.setAttribute('aria-pressed', String(active));
-}
-
 function syncAudio() {
-  if (!soundEnabled || paused) {
-    audio.pause();
-    ambient.pause();
-    return;
-  }
   const time = currentTime();
   const useAmbient = ambientActive || time >= (audio.duration || 36) - 0.07;
   const track = useAmbient ? ambient : audio;
@@ -3180,13 +3165,10 @@ function syncAudio() {
   if (!useAmbient && Math.abs(audio.currentTime - time) > 0.12) audio.currentTime = time;
   initAudioAnalyser();
   track.play().then(() => {
-    if (!soundEnabled || paused) { track.pause(); return; }
     awaitingGesture = false;
-    showSoundState();
   }).catch(error => {
     if (error.name === 'NotAllowedError') {
       awaitingGesture = true;
-      showSoundState();
     }
   });
 }
@@ -3196,18 +3178,11 @@ audio.addEventListener('ended', () => {
   syncAudio();
 });
 
-for (const ev of ['pointerdown', 'keydown']) {
-  addEventListener(ev, event => {
-    if (awaitingGesture && soundEnabled && event.isTrusted && !(event.target instanceof Element && event.target.closest('#music'))) syncAudio();
+for (const ev of ['pointerdown', 'touchstart', 'keydown']) {
+  addEventListener(ev, () => {
+    if (awaitingGesture || (audio.paused && ambient.paused)) syncAudio();
   });
 }
-
-music.onclick = () => {
-  if (awaitingGesture) { soundEnabled = true; awaitingGesture = false; }
-  else soundEnabled = !soundEnabled;
-  showSoundState();
-  syncAudio();
-};
 
 addEventListener('resize', resize);
 sync();
