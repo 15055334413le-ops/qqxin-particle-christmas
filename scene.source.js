@@ -618,6 +618,140 @@ const moonHalo = new T.Sprite(new T.SpriteMaterial({ map: moonHaloTex, transpare
 moonHalo.scale.setScalar(26);
 moonGroup.add(moonHalo);
 
+// Volumetric Moonlight God-Rays sloping softly from the full moon across the winter forest & frozen lake
+const moonBeamMat = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: T.DoubleSide,
+  blending: T.AdditiveBlending,
+  fog: false,
+  uniforms: { time: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float time;
+    void main() {
+      float across = sin(vUv.x * 3.14159265);
+      float softShaft = pow(max(0.0, across), 2.4);
+      float along = smoothstep(0.0, 0.22, vUv.y) * pow(max(0.0, 1.0 - vUv.y), 1.6);
+      float shimmer = 0.78 + 0.22 * sin(vUv.x * 9.0 + time * 0.25 + vUv.y * 3.0);
+      vec3 col = mix(vec3(0.46, 0.62, 0.96), vec3(0.76, 0.72, 1.0), vUv.y);
+      gl_FragColor = vec4(col, softShaft * along * shimmer * 0.085);
+    }
+  `,
+});
+const moonBeams = [
+  { x: -16, y: 12.5, z: -28, w: 14, h: 36, rz: -0.52, ry: 0.22 },
+  { x: -6, y: 11.5, z: -20, w: 12, h: 32, rz: -0.48, ry: 0.14 },
+  { x: -24, y: 13.0, z: -36, w: 16, h: 38, rz: -0.56, ry: 0.30 },
+];
+for (const b of moonBeams) {
+  const m = new T.Mesh(new T.PlaneGeometry(b.w, b.h), moonBeamMat);
+  m.position.set(b.x, b.y, b.z);
+  m.rotation.set(0, b.ry, b.rz);
+  m.renderOrder = -3;
+  scene.add(m);
+}
+
+// ============================================================
+// 0.6. PROCEDURAL HIGH-RES PBR MICRO-TEXTURE SUITE (KNIT, VELVET, WOOD, SNOW, BRUSHED GOLD)
+// ============================================================
+function makeCanvasTex(size, drawFn, repeatX = 1, repeatY = 1) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  drawFn(c.getContext('2d'), size);
+  const tex = new T.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  return tex;
+}
+
+// 1. Ribbed Knit Sweater Bump Texture (vertical ribs + chevron knit stitches)
+const knitBumpTex = makeCanvasTex(256, (ctx, s) => {
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, s, s);
+  const cols = 32;
+  const colW = s / cols;
+  for (let i = 0; i < cols; i++) {
+    const x = i * colW;
+    const g = ctx.createLinearGradient(x, 0, x + colW, 0);
+    g.addColorStop(0, '#444');
+    g.addColorStop(0.5, '#e8e8e8');
+    g.addColorStop(1, '#444');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, colW, s);
+    ctx.strokeStyle = 'rgba(30,30,30,0.32)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < s; y += 6) {
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y);
+      ctx.lineTo(x + colW * 0.5, y + 3.5);
+      ctx.lineTo(x + colW - 1, y);
+      ctx.stroke();
+    }
+  }
+}, 4, 4);
+
+// 2. Micro-Crystalline Snow Bump Texture (soft powder grains + icy sparkle specks)
+const snowBumpTex = makeCanvasTex(256, (ctx, s) => {
+  const img = ctx.createImageData(s, s);
+  let r = 9001;
+  for (let i = 0; i < img.data.length; i += 4) {
+    r = (Math.imul(r, 1664525) + 1013904223) >>> 0;
+    const n = (r >>> 24) & 255;
+    const spark = n > 246 ? 255 : Math.floor(110 + n * 0.45);
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = spark;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}, 3, 3);
+
+// 3. Timber Wood Grain Bump Texture (alpine logs, chalet walls, pier planks)
+const woodBumpTex = makeCanvasTex(256, (ctx, s) => {
+  ctx.fillStyle = '#787878';
+  ctx.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y += 2) {
+    const v = Math.floor(115 + 48 * Math.sin(y * 0.24 + Math.sin(y * 0.05) * 4) + 22 * Math.cos(y * 0.61));
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, s, 2);
+  }
+  ctx.strokeStyle = 'rgba(25,25,25,0.45)';
+  ctx.lineWidth = 1.5;
+  for (let y = 32; y < s; y += 32) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s, y); ctx.stroke();
+  }
+}, 2, 2);
+
+// 4. Fine Velvet Micro-Weave Bump Texture (sleigh, gift boxes, pleated skirt, suede boots)
+const velvetBumpTex = makeCanvasTex(128, (ctx, s) => {
+  const img = ctx.createImageData(s, s);
+  let r = 4242;
+  for (let i = 0; i < img.data.length; i += 4) {
+    r = (Math.imul(r, 1664525) + 1013904223) >>> 0;
+    const n = 100 + ((r >>> 24) & 110);
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = n;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}, 5, 5);
+
+// 5. Brushed Gold Micro-Grain Texture
+const goldBumpTex = makeCanvasTex(128, (ctx, s) => {
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y++) {
+    const v = 115 + ((y * 37) % 36);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, s, 1);
+  }
+}, 3, 3);
+
 // Procedural High-Detail Ridged Multifractal Alpine Mountain Ranges + Snowy Shoreline
 function hash2(x, y) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
@@ -939,6 +1073,8 @@ function instantiateScultaGroup(srcScene, configs, allowTilt = false) {
     if (mat.color && (mat.color.r + mat.color.g + mat.color.b) > 1.45) {
       mat.emissive = new T.Color('#1a2a4e');
       mat.emissiveIntensity = 0.12;
+      mat.bumpMap = snowBumpTex;
+      mat.bumpScale = 0.025;
       forestSnowMats.push(mat);
     }
     parts.push({ geo, mat });
@@ -1098,10 +1234,17 @@ function prepareScultaVillage(chaletScene) {
     cabin.traverse(node => {
       if (!node.isMesh) return;
       node.material = node.material.clone();
-      if (node.material.emissive && (node.material.emissive.r > 0.3 || node.material.name.includes('window') || node.material.name.includes('lamp'))) {
+      const nm = (node.name + ' ' + (node.material.name || '')).toLowerCase();
+      if (node.material.emissive && (node.material.emissive.r > 0.3 || nm.includes('window') || nm.includes('lamp') || nm.includes('dormer_glow'))) {
         node.material.emissive.set('#ffaa48');
         node.material.emissiveIntensity = 1.85;
         cabinWindowMats.push({ mat: node.material, phase: i * 1.37 });
+      } else if (nm.includes('snow') || nm.includes('crest')) {
+        node.material.bumpMap = snowBumpTex;
+        node.material.bumpScale = 0.028;
+      } else if (nm.includes('timber') || nm.includes('wall') || nm.includes('gable') || nm.includes('door')) {
+        node.material.bumpMap = woodBumpTex;
+        node.material.bumpScale = 0.032;
       }
     });
     scene.add(cabin);
@@ -1209,10 +1352,12 @@ function velvetMat(color, sheenColor, roughness = 0.52) {
     color,
     metalness: 0.06,
     roughness,
-    sheen: 0.88,
-    sheenRoughness: 0.48,
+    sheen: 0.92,
+    sheenRoughness: 0.44,
     sheenColor: new T.Color(sheenColor),
     clearcoat: 0.08,
+    bumpMap: velvetBumpTex,
+    bumpScale: 0.012,
   });
 }
 function metalMat(color, metalness = 0.88, roughness = 0.19) {
@@ -1220,8 +1365,10 @@ function metalMat(color, metalness = 0.88, roughness = 0.19) {
     color,
     metalness,
     roughness,
-    clearcoat: 0.55,
+    clearcoat: 0.58,
     clearcoatRoughness: 0.14,
+    bumpMap: goldBumpTex,
+    bumpScale: 0.008,
   });
 }
 
@@ -1426,11 +1573,15 @@ function prepareScultaSleigh(sleighScene) {
     const nm = (node.name + ' ' + (node.material?.name || '')).toLowerCase();
     node.material = node.material.clone();
     if (nm.includes('gold')) {
-      node.material.metalness = 0.88;
-      node.material.roughness = 0.19;
-    } else if (nm.includes('crimson') || nm.includes('deck') || nm.includes('dash') || nm.includes('rear')) {
-      node.material.roughness = 0.36;
-      node.material.metalness = 0.16;
+      node.material.metalness = 0.90;
+      node.material.roughness = 0.18;
+      node.material.bumpMap = goldBumpTex;
+      node.material.bumpScale = 0.008;
+    } else if (nm.includes('crimson') || nm.includes('deck') || nm.includes('dash') || nm.includes('rear') || nm.includes('sack')) {
+      node.material.roughness = 0.38;
+      node.material.metalness = 0.14;
+      node.material.bumpMap = velvetBumpTex;
+      node.material.bumpScale = 0.015;
     } else if (nm.includes('lantern_glow')) {
       node.material.emissive.set('#ff9d4a');
       node.material.emissiveIntensity = 2.2;
@@ -2141,10 +2292,44 @@ function prepareQQxin(model) {
     if (name.includes('arm_r')) {
       qqxinArmParts.push({ node, basePos: node.position.clone() });
     }
-    if (node.material && name.includes('hair')) {
-      node.material = node.material.clone();
-      node.material.roughness = 0.34;
-      node.material.metalness = 0.08;
+    if (node.material) {
+      if (name.includes('hair')) {
+        // Silky anisotropic-style dark hair with subtle violet-blue moonlight sheen
+        node.material = new T.MeshPhysicalMaterial({
+          color: '#110d16',
+          roughness: 0.28,
+          metalness: 0.08,
+          clearcoat: 0.48,
+          clearcoatRoughness: 0.24,
+          sheen: 0.72,
+          sheenRoughness: 0.35,
+          sheenColor: new T.Color('#7466b0'),
+        });
+      } else if (name.includes('sweater') || name.includes('sleeve') || name.includes('cuff_l')) {
+        // Authentic ribbed knit sweater micro-texture!
+        node.material = new T.MeshPhysicalMaterial({
+          color: '#f7f3e4',
+          roughness: 0.74,
+          metalness: 0.02,
+          sheen: 0.65,
+          sheenColor: new T.Color('#fff9ed'),
+          bumpMap: knitBumpTex,
+          bumpScale: 0.018,
+        });
+      } else if (name.includes('skirt')) {
+        node.material = new T.MeshPhysicalMaterial({
+          color: '#b49888',
+          roughness: 0.72,
+          sheen: 0.55,
+          sheenColor: new T.Color('#e6d2c6'),
+          bumpMap: velvetBumpTex,
+          bumpScale: 0.012,
+        });
+      } else if (name.includes('boot_camel')) {
+        node.material = node.material.clone();
+        node.material.bumpMap = velvetBumpTex;
+        node.material.bumpScale = 0.014;
+      }
     }
   });
   qqxinGroup.add(model);
@@ -2180,6 +2365,22 @@ function prepareSnowman(model) {
   const scale = 1.92 / Math.max(0.1, bounds.max.y - bounds.min.y);
   model.scale.setScalar(scale);
   model.position.y = -bounds.min.y * scale;
+  model.traverse(node => {
+    if (!node.isMesh || !node.material) return;
+    const nm = (node.name + ' ' + (node.material.name || '')).toLowerCase();
+    node.material = node.material.clone();
+    if (nm.includes('snow') || nm.includes('ball')) {
+      node.material.bumpMap = snowBumpTex;
+      node.material.bumpScale = 0.026;
+      node.material.roughness = 0.62;
+    } else if (nm.includes('scarf')) {
+      node.material.bumpMap = knitBumpTex;
+      node.material.bumpScale = 0.020;
+    } else if (nm.includes('twig')) {
+      node.material.bumpMap = woodBumpTex;
+      node.material.bumpScale = 0.025;
+    }
+  });
   snowmanGroup.add(model);
 }
 
@@ -2831,6 +3032,22 @@ const shadow = mesh(scene, new T.PlaneGeometry(2.6, 2.25), new T.MeshBasicMateri
 shadow.rotation.x = -Math.PI / 2;
 shadow.renderOrder = 1;
 
+// Soft grounded ice contact shadows under QQxin, 3D Snowman & base gift boxes
+function createContactShadow(radius = 1.1) {
+  const m = mesh(scene, new T.PlaneGeometry(radius * 2, radius * 2), new T.MeshBasicMaterial({
+    map: shadowTexture,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  }), 0, 0.008, 0);
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 1;
+  m.visible = false;
+  return m;
+}
+const qqxinShadow = createContactShadow(0.95);
+const snowmanShadow = createContactShadow(1.05);
+
 // Dual shockwave rings on gift landing
 const ring = mesh(scene, new T.TorusGeometry(1, 0.012, 8, 96), new T.MeshBasicMaterial({
   color: '#d4bcff',
@@ -2942,6 +3159,7 @@ function render(t) {
   sampleAudioBeat(t);
   skyDomeMat.uniforms.time.value = t;
   mistMat.uniforms.time.value = t;
+  moonBeamMat.uniforms.time.value = t;
   auroraMatA.uniforms.time.value = t;
   auroraMatB.uniforms.time.value = t;
   auroraMatA.uniforms.beat.value = beatEnergy;
@@ -3096,9 +3314,9 @@ function render(t) {
     }
   }
 
-  // Base gift boxes blooming around the tree foot + interactive unboxing lid animation
+  // Base gift boxes blooming around the tree foot (anchored cleanly on the ice) + interactive unboxing lid animation
   const baseGiftBase = 25.4;
-  baseGiftsGroup.rotation.y = -(viewerAngle * 0.35);
+  baseGiftsGroup.rotation.y = 0;
   for (const bg of baseGifts) {
     const u = clamp((t - (baseGiftBase + bg.delay)) / 1.15);
     const pop = u > 0 ? easeOutBack(u) : 0;
@@ -3122,10 +3340,11 @@ function render(t) {
   const leapStart = 30.25;
   const leapEnd = 31.35;
 
+  // Keep QQxin stationary on the frozen lake (she does NOT orbit when the user rotates the Christmas tree!)
   const qOffX = narrow() ? -1.95 : -3.35;
   const qOffZ = narrow() ? 2.85 : 2.15;
-  const homeX = center.x + qOffX * Math.cos(viewerAngle * 0.35) + qOffZ * Math.sin(viewerAngle * 0.35);
-  const homeZ = center.z + qOffX * Math.sin(viewerAngle * 0.35) + qOffZ * Math.cos(viewerAngle * 0.35);
+  const homeX = center.x + qOffX;
+  const homeZ = center.z + qOffZ;
   const homePos = V(homeX, -0.04, homeZ);
 
   let qqxinCloseupBlend = 0;
@@ -3203,7 +3422,7 @@ function render(t) {
       const bob = reduced.matches ? 0 : Math.abs(Math.sin(t * 2.1)) * 0.032 + beatEnergy * 0.04;
       const hoverBoost = qqxinHovered && elapsed >= duration ? 1.06 : 1.0;
 
-      const baseYaw = 0.36 - viewerAngle * 0.35;
+      const baseYaw = 0.36;
       const desiredYaw = reacting ? qqxinTargetYaw : baseYaw;
       const desiredPitch = reacting ? qqxinTargetPitch : 0;
       qqxinLookYaw = lerp(qqxinLookYaw, desiredYaw, 0.08);
@@ -3212,6 +3431,11 @@ function render(t) {
       qqxinGroup.scale.setScalar(hoverBoost);
       qqxinGroup.position.set(homePos.x, homePos.y + bob + jumpArc, homePos.z);
       qqxinGroup.rotation.set(qqxinLookPitch, qqxinLookYaw + jumpSpin, sway);
+
+      qqxinShadow.visible = true;
+      qqxinShadow.position.set(homePos.x, 0.008, homePos.z);
+      qqxinShadow.material.opacity = 0.62 * Math.exp(-(bob + jumpArc) * 1.4);
+      qqxinShadow.scale.setScalar(1 + (bob + jumpArc) * 0.25);
 
       // Lively subtle waving when reacting to snowman / fireworks / gifts
       const reactWave = reacting ? Math.sin(t * 12) * 0.045 : Math.sin(t * 2.2) * 0.015;
@@ -3231,7 +3455,9 @@ function render(t) {
     }
   } else {
     qqxinLight.intensity = 0;
+    qqxinShadow.visible = false;
   }
+  if (t < leapEnd) qqxinShadow.visible = false;
 
   // Particle tree uniforms & runner wave + real-time audio beat reactivity
   const growth = ease(burstTime + 0.6, branchSpreadEnd, t);
@@ -3464,11 +3690,11 @@ function render(t) {
     return snowDeepen * (0.38 + p.size * 1.45);
   }, snowDeepen > 0.005);
 
-  // Act 3 (34.7s -> 38.6s): 4 intertwined spiraling columns of upward snowflakes summoning the 3D Snowman!
+  // Act 3 (34.7s -> 38.6s): 4 intertwined spiraling columns of upward snowflakes summoning the stationary 3D Snowman!
   const smOffX = narrow() ? 1.55 : snowmanBaseOffset.x;
   const smOffZ = narrow() ? 2.75 : snowmanBaseOffset.z;
-  const smX = center.x + smOffX * Math.cos(viewerAngle * 0.35) + smOffZ * Math.sin(viewerAngle * 0.35);
-  const smZ = center.z - smOffX * Math.sin(viewerAngle * 0.35) + smOffZ * Math.cos(viewerAngle * 0.35);
+  const smX = center.x + smOffX;
+  const smZ = center.z + smOffZ;
   const spAge = t - spiralStart;
   const spActive = spAge >= 0 && spAge < 4.3;
   spiralBaseRing.visible = spActive;
@@ -3513,12 +3739,17 @@ function render(t) {
     const hoverBoost = snowmanHovered && elapsed >= duration ? 1.07 : 1.0;
     snowmanGroup.scale.setScalar(smPop * hoverBoost);
     snowmanGroup.position.set(smX, -0.04 + bob + jumpArc, smZ);
-    snowmanGroup.rotation.set(0, -0.42 - viewerAngle * 0.35 + summonSpin + jumpSpin, sway);
+    snowmanGroup.rotation.set(0, -0.42 + summonSpin + jumpSpin, sway);
     snowmanLight.intensity = smPop * (1.35 + beatEnergy * 0.5) + (spActive ? 1.4 : 0);
     snowmanLight.position.set(smX - 0.35, 1.8, smZ + 1.35);
+    snowmanShadow.visible = true;
+    snowmanShadow.position.set(smX, 0.008, smZ);
+    snowmanShadow.material.opacity = 0.65 * smPop * Math.exp(-(bob + jumpArc) * 1.3);
+    snowmanShadow.scale.setScalar(smPop * (1 + (bob + jumpArc) * 0.22));
   } else {
     snowmanLight.intensity = spActive ? 1.8 * ease(0, 0.8, spAge) : 0;
     snowmanLight.position.set(smX, 1.4, smZ + 1.1);
+    snowmanShadow.visible = false;
   }
 
   updateFireworks(t);
@@ -3605,7 +3836,8 @@ renderer.domElement.addEventListener('pointermove', event => {
   }
   drag.moved ||= Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6;
   if (!drag.moved) return;
-  const dx = (event.clientX - drag.x) * 0.0068;
+  // Natural drag direction: dragging right turns the front of the Christmas tree to the right!
+  const dx = -(event.clientX - drag.x) * 0.0068;
   const dy = (event.clientY - drag.y) * 0.0028;
   viewerAngle = (viewerAngle + dx) % tau;
   viewerVelocity = dx * 0.92;
