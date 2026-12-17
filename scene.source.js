@@ -14,7 +14,6 @@ const title = document.querySelector('.title');
 const sky = document.querySelector('.sky');
 const play = document.querySelector('#play');
 const lights = document.querySelector('#lights');
-const fireworkBtn = document.querySelector('#firework');
 const aurora = document.querySelector('.aurora');
 const atmosphere = document.querySelector('.atmosphere');
 const blessingLines = [...document.querySelectorAll('.blessing span')];
@@ -2157,8 +2156,7 @@ const fwBursts = Array.from({ length: FW_SLOTS }, (_, slot) => ({
   particles: Array.from({ length: FW_PER_BURST }, () => ({ vx: 0, vy: 0, vz: 0, drag: 1.5, phase: random() * tau })),
 }));
 let fwCursor = 0;
-let nextAutoFirework = 28.0;
-let manualFireworkCount = 0;
+let nextAutoFirework = 27.8;
 
 function launchFirework(nowSec, forcedHeart = false) {
   const b = fwBursts[fwCursor % FW_SLOTS];
@@ -2224,10 +2222,10 @@ function launchFirework(nowSec, forcedHeart = false) {
 }
 
 function updateFireworks(t) {
-  // Auto-launch celebratory fireworks in the night sky once the tree is revealed
-  if (t >= 27.9 && !manual && !reduced.matches && t >= nextAutoFirework) {
+  // Continuously auto-launch celebratory fireworks in the night sky behind the tree once revealed
+  if (t >= 27.6 && !manual && !reduced.matches && t >= nextAutoFirework) {
     launchFirework(t, false);
-    nextAutoFirework = t + 3.8 + random() * 2.2;
+    nextAutoFirework = t + 2.6 + random() * 1.8;
   }
   let anyActive = false;
   let flashMax = 0;
@@ -3459,7 +3457,6 @@ function sync() {
   const done = elapsed >= duration;
   play.hidden = !done;
   lights.hidden = !done || reduced.matches;
-  fireworkBtn.hidden = !done || reduced.matches;
   stage.classList.toggle('finished', done);
 }
 
@@ -3496,12 +3493,6 @@ function currentTime() {
 lights.onclick = () => {
   if (!idleStart) idleStart = performance.now();
   lightReplay = currentTime();
-};
-
-fireworkBtn.onclick = () => {
-  if (!idleStart) idleStart = performance.now();
-  manualFireworkCount++;
-  launchFirework(currentTime(), manualFireworkCount % 2 === 0);
 };
 
 renderer.domElement.tabIndex = 0;
