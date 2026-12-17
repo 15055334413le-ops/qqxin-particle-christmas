@@ -39,11 +39,6 @@ h1{font-weight:400;font-size:clamp(46px,8.5vw,132px);letter-spacing:-.06em;margi
 .dock{position:absolute;display:flex;align-items:center;gap:4px;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px 7px;border:1px solid #dfd0ff44;border-radius:32px;background:linear-gradient(180deg,#1a2042cc,#111632d6);backdrop-filter:blur(20px);box-shadow:0 14px 44px #04061a99,inset 0 1px 0 #ffffff1a}
 button{border:0;border-radius:24px;color:inherit;background:transparent;min-height:40px;min-width:48px;padding:0 14px;font:13px system-ui;white-space:nowrap;cursor:pointer;transition:background 200ms ease}
 button:hover,button:focus-visible{background:#cbb5f22e;outline:1px solid #d5c0ff88}
-.timeline{appearance:none;width:clamp(68px,17vw,170px);height:6px;border:0;border-radius:99px;--played:0%;background:linear-gradient(90deg,#d7c3ff var(--played),#d3bdff32 var(--played));margin:0 8px;cursor:pointer}
-.timeline:disabled{cursor:default}
-.timeline::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:#f5eaff;box-shadow:0 0 10px #cbb6f4}
-.timeline:disabled::-webkit-slider-thumb{width:0;height:0}
-.timeline:focus-visible{outline:2px solid #e7d4ff;outline-offset:5px}
 button[hidden]{display:none}
 .error{position:absolute;inset:auto 16px 110px;text-align:center;font:15px system-ui}
 @media(max-width:660px){.title{left:5%;right:5%;top:9%;text-align:center}h1{font-size:clamp(45px,13vw,76px)}.rule::before{left:calc(50% - 2px)}.rule{margin:12px auto;background:linear-gradient(90deg,transparent,#cbb5f2,transparent)}}
@@ -55,7 +50,7 @@ button[hidden]{display:none}
 <div class="atmosphere" aria-hidden="true"></div>
 <div class="shade" aria-hidden="true"></div>
 <div class="title"><h1>To.QQ馨</h1><span class="rule"></span><p class="blessing"><span>圣诞是冬的来信，而你是我的惊喜。</span><span>愿你喜欢的事都有回应，想见的人都能见到。</span><span>这个冬天，愿你每天都能遇见一点喜欢的事。</span></p><p class="hint">拖动可旋转视角 · 点击夜空绽放星尘</p></div>
-<div class="dock"><button id="play" type="button">暂停</button><input id="timeline" class="timeline" type="range" min="0" max="31" step="0.05" value="0" aria-label="动画进度" disabled><button id="lights" type="button" hidden>重放灯光</button><button id="music" type="button" aria-pressed="true">关闭声音</button></div>
+<div class="dock"><button id="play" type="button">暂停</button><button id="lights" type="button" hidden>重放灯光</button><button id="music" type="button" aria-pressed="true">关闭声音</button></div>
 <p class="error" hidden>此浏览器无法加载 3D 场景。可以观看完整动画视频。</p>
 </main>
 <script src="./models.js" defer></script>

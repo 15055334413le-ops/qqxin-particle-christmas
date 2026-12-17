@@ -13,7 +13,6 @@ const title = document.querySelector('.title');
 const sky = document.querySelector('.sky');
 const play = document.querySelector('#play');
 const lights = document.querySelector('#lights');
-const timeline = document.querySelector('#timeline');
 const aurora = document.querySelector('.aurora');
 const atmosphere = document.querySelector('.atmosphere');
 const blessingLines = [...document.querySelectorAll('.blessing span')];
@@ -2158,8 +2157,6 @@ function render(t) {
     line.style.opacity = visibility;
     line.style.transform = 'translateY(' + ((1 - visibility) * 7) + 'px)';
   }
-  timeline.value = Math.min(duration, t);
-  timeline.style.setProperty('--played', (clamp(t / duration) * 100) + '%');
 }
 
 // ============================================================
@@ -2223,7 +2220,6 @@ function resize() {
 
 function sync() {
   play.textContent = elapsed >= duration ? '重播' : paused ? '继续' : '暂停';
-  timeline.disabled = !introWatched;
   lights.hidden = elapsed < duration || reduced.matches;
   stage.classList.toggle('finished', elapsed >= duration);
 }
@@ -2251,19 +2247,6 @@ play.onclick = () => {
 function currentTime() {
   return elapsed >= duration && idleStart ? duration + (performance.now() - idleStart) / 1000 : elapsed;
 }
-
-timeline.addEventListener('input', () => {
-  if (!introWatched) return;
-  elapsed = Number(timeline.value);
-  if (elapsed < duration) { ambientActive = false; ambient.currentTime = 0; }
-  idleStart = 0;
-  paused = elapsed < duration;
-  lightReplay = 26.12;
-  sparkle = undefined;
-  render(elapsed);
-  sync();
-  syncAudio();
-});
 
 lights.onclick = () => {
   if (!idleStart) idleStart = performance.now();
