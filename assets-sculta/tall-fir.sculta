@@ -1,0 +1,47 @@
+# Tall Slender Nordic Alpine Fir — Sculta-Pipe (Z-up, meters)
+# Second tree species for natural forest biodiversity alongside the fuller spruce
+
+def fir_ring(n, r_out, r_in, rot_deg=0, seed=1) = [
+  (
+    ((r_out * (0.82 + 0.30 * rand(i, seed))) * (1 - (i % 2)) + (r_in * (0.88 + 0.20 * rand(i, seed + 13))) * (i % 2))
+      * cos(2 * pi * i / (2 * n) + rot_deg * pi / 180),
+    ((r_out * (0.82 + 0.30 * rand(i, seed))) * (1 - (i % 2)) + (r_in * (0.88 + 0.20 * rand(i, seed + 13))) * (i % 2))
+      * sin(2 * pi * i / (2 * n) + rot_deg * pi / 180)
+  )
+  for i in range(2 * n)
+]
+
+trunk = loft([
+  (0.00, fir_ring(6, 0.20, 0.16, 0, 21)),
+  (0.30, fir_ring(6, 0.14, 0.12, 8, 22)),
+  (2.00, fir_ring(6, 0.09, 0.08, 16, 23)),
+  (5.40, fir_ring(6, 0.03, 0.03, 24, 24)),
+], segs=20) | mat("fir_trunk", color=(0.17, 0.12, 0.14), roughness=0.92)
+
+def fir_tier(z0, h, r0, r1, br, tw, sd) = loft([
+  (z0 - 0.18, fir_ring(br, r0 * 1.05, r0 * 0.54, tw, sd)),
+  (z0 + h * 0.22, fir_ring(br, r0 * 0.88, r0 * 0.56, tw + 6, sd)),
+  (z0 + h * 0.62, fir_ring(br, r0 * 0.52, r0 * 0.36, tw + 13, sd)),
+  (z0 + h, fir_ring(br, r1, r1 * 0.72, tw + 20, sd)),
+], segs=20)
+
+def fir_frost(z0, h, r0, r1, br, tw, sd) = loft([
+  (z0 + h * 0.50, fir_ring(br, r0 * 0.66, r0 * 0.38, tw + 10, sd)),
+  (z0 + h * 0.78, fir_ring(br, r0 * 0.42, r0 * 0.26, tw + 15, sd)),
+  (z0 + h * 1.04, fir_ring(br, r1 * 0.94, r1 * 0.72, tw + 20, sd)),
+], segs=20)
+
+t1 = fir_tier(0.95, 1.15, 0.96, 0.36, 9, 5, 31)   | mat("fir_1", color=(0.065, 0.130, 0.235), roughness=0.86)
+t2 = fir_tier(1.62, 1.10, 0.88, 0.32, 9, 27, 32)  | mat("fir_2", color=(0.078, 0.155, 0.270), roughness=0.84)
+t3 = fir_tier(2.26, 1.05, 0.78, 0.28, 8, 12, 33)  | mat("fir_3", color=(0.070, 0.145, 0.255), roughness=0.85)
+t4 = fir_tier(2.88, 1.00, 0.68, 0.24, 8, 34, 34)  | mat("fir_4", color=(0.088, 0.172, 0.295), roughness=0.83)
+t5 = fir_tier(3.46, 0.94, 0.58, 0.20, 7, 18, 35)  | mat("fir_5", color=(0.082, 0.162, 0.280), roughness=0.84)
+t6 = fir_tier(4.02, 0.88, 0.47, 0.16, 7, 40, 36)  | mat("fir_6", color=(0.098, 0.190, 0.320), roughness=0.82)
+t7 = fir_tier(4.54, 0.82, 0.36, 0.11, 6, 15, 37)  | mat("fir_7", color=(0.108, 0.205, 0.340), roughness=0.80)
+t8 = fir_tier(5.02, 0.76, 0.25, 0.06, 5, 32, 38)  | mat("fir_8", color=(0.120, 0.225, 0.365), roughness=0.78)
+t9 = fir_tier(5.46, 0.72, 0.15, 0.015, 5, 8, 39)  | mat("fir_9", color=(0.135, 0.245, 0.390), roughness=0.76)
+
+f3 = fir_frost(2.30, 1.00, 0.75, 0.26, 8, 12, 33) | mat("fir_frost_1", color=(0.46, 0.58, 0.79), roughness=0.68)
+f6 = fir_frost(4.06, 0.84, 0.45, 0.14, 7, 40, 36) | mat("fir_frost_2", color=(0.56, 0.68, 0.88), roughness=0.64)
+f8 = fir_frost(5.06, 0.72, 0.23, 0.05, 5, 32, 38) | mat("fir_frost_3", color=(0.66, 0.77, 0.94), roughness=0.60)
+f9 = fir_frost(5.50, 0.68, 0.14, 0.015, 5, 8, 39) | mat("fir_frost_4", color=(0.74, 0.83, 0.97), roughness=0.58)

@@ -589,25 +589,42 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
         return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
                    mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
       }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.52;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.08;
+          a *= 0.48;
+        }
+        return v;
+      }
       void main() {
-        vec3 n = normalize(vNormal);
-        // Micro-rock crag modulation in fragment shader for crisp alpine cliffs
-        float crag = noise(vWorld.xz * 0.24) * 0.6 + noise(vWorld.xz * 0.65 + vWorld.y * 0.4) * 0.4;
+        // Procedural multi-octave rock crag normal perturbation for realistic alpine cliffs & glacier gullies
+        vec2 uvRock = vWorld.xz * 0.14 + vec2(vWorld.y * 0.11, -vWorld.y * 0.08);
+        float hC = fbm(uvRock);
+        float hX = fbm(uvRock + vec2(0.08, 0.0));
+        float hZ = fbm(uvRock + vec2(0.0, 0.08));
+        vec3 n = normalize(vNormal + vec3((hC - hX) * 2.4, 0.0, (hC - hZ) * 2.4));
+
+        float strata = noise(vec2(vWorld.y * 0.72 + hC * 2.2, vWorld.x * 0.09));
         vec3 moonDir = normalize(vec3(-0.42, 0.56, -0.71));
         vec3 rimDir = normalize(vec3(0.45, 0.42, -0.78));
         float diff = max(0.0, dot(n, moonDir));
-        float rimLight = pow(max(0.0, dot(n, rimDir)), 2.8);
-        // Realistic snow deposition on gentler slopes & upper alpine ridges
+        float rimLight = pow(max(0.0, dot(n, rimDir)), 2.6);
         float slope = clamp(n.y, 0.0, 1.0);
-        float snowLine = smoothstep(0.28, 0.62, vElev * 0.82 + slope * 0.42 + (crag - 0.5) * 0.22);
-        vec3 rock = mix(tintLow, tintHigh, diff * 0.55 + crag * 0.45);
-        vec3 snowCol = mix(vec3(0.32, 0.41, 0.66), vec3(0.86, 0.91, 1.0), diff * 0.72 + 0.22 + crag * 0.10);
-        vec3 col = mix(rock, snowCol, snowLine);
-        col += vec3(0.22, 0.36, 0.58) * rimLight * smoothstep(0.18, 0.85, vElev);
+        // Wind-sculpted snowpack settling in gullies, upper ridges & gentler faces
+        float snowLine = smoothstep(0.24, 0.58, vElev * 0.78 + slope * 0.46 + (hC - 0.46) * 0.34);
+        vec3 rockDeep = mix(tintLow, tintHigh, diff * 0.50 + strata * 0.35 + hC * 0.25);
+        vec3 snowShadow = vec3(0.22, 0.31, 0.56);
+        vec3 snowLit = vec3(0.86, 0.92, 1.0);
+        vec3 snowCol = mix(snowShadow, snowLit, clamp(diff * 0.85 + 0.18 + (hC - 0.5) * 0.22, 0.0, 1.0));
+        vec3 col = mix(rockDeep, snowCol, snowLine);
+        // Aurora cyan-violet rim light along icy crests
+        col += vec3(0.20, 0.38, 0.62) * rimLight * smoothstep(0.15, 0.85, vElev);
         float dist = length(vWorld.xz);
-        float footFog = 1.0 - smoothstep(-0.2, 4.2, vWorld.y);
-        float distFog = smoothstep(42.0, 110.0, dist);
-        col = mix(col, fogColor, clamp(footFog * 0.56 + distFog * 0.54, 0.0, 0.86));
+        float footFog = 1.0 - smoothstep(-0.2, 4.5, vWorld.y);
+        float distFog = smoothstep(42.0, 112.0, dist);
+        col = mix(col, fogColor, clamp(footFog * 0.56 + distFog * 0.52, 0.0, 0.85));
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -698,10 +715,10 @@ for (let i = 0; i < 240; i++) {
   tryAddPine(x, z, 1.05, 2.15, slopeLift);
 }
 
-function prepareScultaForest(pineScene) {
-  pineScene.updateMatrixWorld(true);
+function instantiateScultaGroup(srcScene, configs, allowTilt = false) {
+  srcScene.updateMatrixWorld(true);
   const parts = [];
-  pineScene.traverse(node => {
+  srcScene.traverse(node => {
     if (!node.isMesh) return;
     const geo = node.geometry.clone();
     geo.applyMatrix4(node.matrixWorld);
@@ -712,14 +729,15 @@ function prepareScultaForest(pineScene) {
     }
     parts.push({ geo, mat });
   });
-  const count = forestConfigs.length;
+  const count = configs.length;
+  if (!count) return;
   const dummy = new T.Object3D();
   for (const { geo, mat } of parts) {
     const im = new T.InstancedMesh(geo, mat, count);
     for (let i = 0; i < count; i++) {
-      const c = forestConfigs[i];
+      const c = configs[i];
       dummy.position.set(c.x, c.y, c.z);
-      dummy.rotation.set(0, c.rot, 0);
+      dummy.rotation.set(allowTilt ? (c.rx ?? 0) : 0, c.rot, allowTilt ? (c.rz ?? 0) : 0);
       const sx = c.scale * (0.88 + ((i * 7) % 5) * 0.06);
       const sy = c.scale * (0.86 + ((i * 3) % 7) * 0.06);
       dummy.scale.set(sx, sy, sx);
@@ -730,6 +748,121 @@ function prepareScultaForest(pineScene) {
     scene.add(im);
   }
 }
+
+function prepareScultaForest(pineScene, firScene) {
+  // Natural mixed-species Nordic forest: alternating fuller spruce & tall slender alpine fir
+  const spruces = [];
+  const firs = [];
+  for (let i = 0; i < forestConfigs.length; i++) {
+    if (i % 2 === 0) spruces.push(forestConfigs[i]);
+    else firs.push(forestConfigs[i]);
+  }
+  instantiateScultaGroup(pineScene, spruces, false);
+  instantiateScultaGroup(firScene, firs, false);
+
+  // Low snowy undergrowth shrubs nestled along the forest floor & shoreline (220 bushes)
+  const shrubGeo = new T.DodecahedronGeometry(0.62, 1);
+  const shrubDarkMat = new T.MeshStandardMaterial({ color: '#142542', roughness: 0.88 });
+  const shrubSnowMat = new T.MeshStandardMaterial({ color: '#7d98c8', roughness: 0.68, emissive: '#182848', emissiveIntensity: 0.14 });
+  const shrubPositions = [];
+  for (let i = 0; i < 240; i++) {
+    const ang = (i / 240) * tau + (random() - 0.5) * 0.12;
+    const dist = 16.4 + random() * 20.0;
+    const x = Math.cos(ang) * dist;
+    const z = Math.sin(ang) * dist;
+    if (z > 6.5 && Math.abs(x) < 13.5) continue;
+    if (z > -2 && z < 14 && x > -15 && x < 14) continue;
+    shrubPositions.push({ x, y: shoreElevation(x, z) + 0.05, z, s: 0.55 + random() * 0.95, rot: random() * tau });
+  }
+  const sBase = new T.InstancedMesh(shrubGeo, shrubDarkMat, shrubPositions.length);
+  const sTop = new T.InstancedMesh(shrubGeo, shrubSnowMat, shrubPositions.length);
+  const d = new T.Object3D();
+  for (let i = 0; i < shrubPositions.length; i++) {
+    const p = shrubPositions[i];
+    d.position.set(p.x, p.y, p.z);
+    d.rotation.set(0, p.rot, 0);
+    d.scale.set(p.s * 1.15, p.s * 0.65, p.s * 1.05);
+    d.updateMatrix();
+    sBase.setMatrixAt(i, d.matrix);
+    d.position.set(p.x, p.y + 0.16 * p.s, p.z);
+    d.scale.set(p.s * 0.95, p.s * 0.46, p.s * 0.88);
+    d.updateMatrix();
+    sTop.setMatrixAt(i, d.matrix);
+  }
+  sBase.instanceMatrix.needsUpdate = true;
+  sTop.instanceMatrix.needsUpdate = true;
+  scene.add(sBase, sTop);
+}
+
+function prepareScultaBoulders(boulderScene) {
+  // 96 snow-capped alpine boulders lining the frozen shoreline & chalet clearings
+  const boulderConfigs = [];
+  for (let i = 0; i < 110; i++) {
+    const ang = (i / 110) * tau + (random() - 0.5) * 0.10;
+    const dist = 15.2 + Math.pow(random(), 1.3) * 16.5;
+    const x = Math.cos(ang) * dist;
+    const z = Math.sin(ang) * dist;
+    if (z > 6.5 && Math.abs(x) < 13.0) continue;
+    if (z > -2 && z < 14 && x > -14.5 && x < 13.5) continue;
+    boulderConfigs.push({
+      x,
+      y: shoreElevation(x, z) - 0.14,
+      z,
+      scale: 0.48 + random() * 1.05,
+      rot: random() * tau,
+      rx: (random() - 0.5) * 0.18,
+      rz: (random() - 0.5) * 0.18,
+    });
+  }
+  instantiateScultaGroup(boulderScene, boulderConfigs, true);
+}
+
+// Cozy snowy timber lakeside fences with warm string lights along left & right village shores
+function buildLakesideFences() {
+  const fenceWood = new T.MeshStandardMaterial({ color: '#33222a', roughness: 0.88 });
+  const fenceSnow = new T.MeshStandardMaterial({ color: '#8da7d4', roughness: 0.65 });
+  const bulbMat = new T.MeshBasicMaterial({ color: '#ffdf9e' });
+  const postGeo = new T.CylinderGeometry(0.06, 0.075, 0.92, 6);
+  const bulbGeo = new T.SphereGeometry(0.052, 6, 6);
+  const segments = [
+    { start: [-21.0, -14.5], end: [-13.2, -19.5], posts: 7 },
+    { start: [-11.5, -21.2], end: [-5.0, -24.0], posts: 6 },
+    { start: [10.5, -21.5], end: [18.5, -16.8], posts: 7 },
+  ];
+  for (const seg of segments) {
+    const pts = [];
+    for (let i = 0; i < seg.posts; i++) {
+      const u = i / (seg.posts - 1);
+      const x = lerp(seg.start[0], seg.end[0], u);
+      const z = lerp(seg.start[1], seg.end[1], u);
+      const y = shoreElevation(x, z);
+      pts.push(V(x, y, z));
+      const post = new T.Mesh(postGeo, fenceWood);
+      post.position.set(x, y + 0.42, z);
+      scene.add(post);
+      const cap = new T.Mesh(new T.SphereGeometry(0.08, 6, 6), fenceSnow);
+      cap.scale.set(1, 0.5, 1);
+      cap.position.set(x, y + 0.88, z);
+      scene.add(cap);
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const rail = link(scene, fenceWood, a.clone().add(V(0, 0.68, 0)), b.clone().add(V(0, 0.68, 0)), 0.035);
+      rail.castShadow = false;
+      // Draped warm fairy lights between fence posts
+      for (let k = 1; k <= 3; k++) {
+        const t = k / 4;
+        const bx = lerp(a.x, b.x, t);
+        const bz = lerp(a.z, b.z, t);
+        const by = lerp(a.y, b.y, t) + 0.66 - Math.sin(t * Math.PI) * 0.18;
+        const bulb = new T.Mesh(bulbGeo, bulbMat);
+        bulb.position.set(bx, by, bz);
+        scene.add(bulb);
+      }
+    }
+  }
+}
+buildLakesideFences();
 
 const chaletLocations = [
   { x: -16.8, z: -22.5, s: 1.08, rot: 0.52 },
@@ -3137,13 +3270,16 @@ Promise.all([
   readModel('santa'),
   readModel('reindeer'),
   readModel('pine'),
+  readModel('fir'),
+  readModel('boulder'),
   readModel('chalet'),
   readModel('lamp'),
   readModel('qqxin'),
-]).then(([santa, reindeer, pine, chalet, lamp, qqxin]) => {
+]).then(([santa, reindeer, pine, fir, boulder, chalet, lamp, qqxin]) => {
   prepareDriver(santa);
   prepareReindeer(reindeer);
-  prepareScultaForest(pine);
+  prepareScultaForest(pine, fir);
+  prepareScultaBoulders(boulder);
   prepareScultaVillage(chalet);
   prepareScultaLamps(lamp);
   prepareQQxin(qqxin);

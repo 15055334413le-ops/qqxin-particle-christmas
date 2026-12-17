@@ -5,6 +5,8 @@ const modelPaths = {
   santa: './santa-claus-character.glb',
   reindeer: './christmas-reindeer.glb',
   pine: './snowy-pine.glb',
+  fir: './tall-fir.glb',
+  boulder: './snow-boulder.glb',
   chalet: './winter-chalet.glb',
   lamp: './winter-lamp.glb',
   qqxin: './qqxin-chibi.glb',
