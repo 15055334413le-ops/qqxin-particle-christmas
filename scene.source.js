@@ -24,6 +24,7 @@ const giftBody = document.querySelector('#gift-body');
 const giftClose = document.querySelector('#gift-close');
 const knockRipple = document.querySelector('#knock-ripple');
 const chibiBubble = document.querySelector('#chibi-bubble');
+const introSeal = document.querySelector('#intro-seal');
 let bubbleTimer;
 function showChibiBubble(text, ms = 2600) {
   if (!chibiBubble) return;
@@ -90,7 +91,52 @@ function sampleAudioBeat(t) {
   melodyEnergy = lerp(melodyEnergy, targetMelody, 0.16);
 }
 
+// Lightweight Web Audio synthesized winter magic Foley SFX (zero external files)
+function playTone(freq, startOffset, dur, vol, type = 'sine', endFreq = null) {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  try {
+    const now = audioCtx.currentTime + startOffset;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.02, dur * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  } catch {}
+}
+function playSealOpenSfx() {
+  initAudioAnalyser();
+  [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((f, i) => playTone(f, i * 0.065, 0.72, 0.055, 'sine'));
+}
+function playGlassKnockSfx() {
+  initAudioAnalyser();
+  // Cute crisp glass/wood tap ("dong!")
+  playTone(620, 0, 0.065, 0.12, 'triangle', 260);
+  playTone(1480, 0, 0.045, 0.055, 'sine', 920);
+}
+function playGiftChimeSfx() {
+  initAudioAnalyser();
+  [783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => playTone(f, i * 0.055, 0.55, 0.045, 'sine'));
+}
+function playLanternSfx() {
+  initAudioAnalyser();
+  playTone(440, 0, 0.45, 0.035, 'sine', 880);
+  playTone(659.25, 0.08, 0.52, 0.030, 'sine', 1318.5);
+}
+function playSnowWaveSfx() {
+  initAudioAnalyser();
+  [880, 1108.73, 1318.5, 1760].forEach((f, i) => playTone(f, i * 0.08, 0.85, 0.028, 'sine'));
+}
+
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let introOpened = reduced.matches;
+if (introOpened && introSeal) introSeal.classList.add('opened');
 const duration = 31;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -2248,6 +2294,7 @@ function spawnWishLantern(at, nowSec) {
   item.g.position.copy(item.origin);
   item.g.scale.setScalar(0.01);
   item.g.visible = true;
+  playLanternSfx();
   if (elapsed >= duration && nowSec > 31.4) {
     reactQQxinTo(V(at.x, at.y + 3.5, at.z), nowSec, false, '星愿灯飞向极光啦 ✨');
   }
@@ -2474,6 +2521,7 @@ function openGiftCard(gift) {
   gift.g.getWorldPosition(wp);
   wp.y += gift.size * 0.85;
   sparkle = { at: wp, time: currentTime() };
+  playGiftChimeSfx();
   reactQQxinTo(wp, currentTime(), true);
 }
 function closeGiftCard() {
@@ -2832,7 +2880,7 @@ function cameraShot(t, gift, ship) {
   const rise = ease(10.4, 15.38, t);
   const coiling = ease(15.38, burstTime, t);
   const reveal = ease(burstTime, 29.4, t);
-  const wide = narrow() ? 1.23 : 1;
+  const wide = narrow() ? 1.36 : 1;
   const staged = t <= 15.38 ? openingLens.getPoint(rise) :
     t <= burstTime ? compressionLens.getPoint(coiling) : revealLens.getPoint(reveal);
   staged.x *= wide;
@@ -2847,7 +2895,7 @@ function cameraShot(t, gift, ship) {
   const blend = ease(10.45, 11.62, t);
   position.lerp(staged, blend);
   const aimY = 1.1 + 2.91 * rise - 1.57 * ease(15.1, 17.8, t) + 0.67 * ease(orbitStart, burstTime, t) + 0.99 * ease(burstTime, 26.1, t);
-  aim.lerp(V(narrow() ? 0 : -2.65 * ease(26, 30, t), aimY + (narrow() ? 0.42 : 0) * reveal, 0.2), blend);
+  aim.lerp(V(narrow() ? 0 : -2.65 * ease(26, 30, t), aimY + (narrow() ? 0.68 : 0) * reveal, 0.2), blend);
 
   camera.position.copy(position);
   camera.fov = lerp(narrow() ? 59 : 43, narrow() ? 49 : 39, reveal) - 4 * Math.sin(Math.PI * panGift);
@@ -3047,8 +3095,10 @@ function render(t) {
   const leapStart = 30.25;
   const leapEnd = 31.35;
 
-  const homeX = center.x - 3.35 * Math.cos(viewerAngle * 0.35) + 2.15 * Math.sin(viewerAngle * 0.35);
-  const homeZ = center.z - 3.35 * Math.sin(viewerAngle * 0.35) + 2.15 * Math.cos(viewerAngle * 0.35);
+  const qOffX = narrow() ? -1.95 : -3.35;
+  const qOffZ = narrow() ? 2.85 : 2.15;
+  const homeX = center.x + qOffX * Math.cos(viewerAngle * 0.35) + qOffZ * Math.sin(viewerAngle * 0.35);
+  const homeZ = center.z + qOffX * Math.sin(viewerAngle * 0.35) + qOffZ * Math.cos(viewerAngle * 0.35);
   const homePos = V(homeX, -0.04, homeZ);
 
   let qqxinCloseupBlend = 0;
@@ -3074,12 +3124,14 @@ function render(t) {
       if (t >= knock1At && !knock1Fired && !manual) {
         knock1Fired = true;
         triggerKnockRipple();
-        showChibiBubble('咚咚~ 圣诞快乐呀 ❄', 2800);
+        playGlassKnockSfx();
+        showChibiBubble('咚咚~ 圣诞快乐呀 ❄', 3100);
         sparkle = { at: screenAnchor.clone().addScaledVector(camUp, 1.05).addScaledVector(camRight, 0.25), time: t };
       }
       if (t >= knock2At && !knock2Fired && !manual) {
         knock2Fired = true;
         triggerKnockRipple();
+        playGlassKnockSfx();
       }
       const pos = screenAnchor.clone()
         .addScaledVector(camUp, lerp(-1.25, 0.0, rise) + Math.sin(t * 4.5) * 0.025)
@@ -3340,6 +3392,10 @@ function render(t) {
   // Post-finale 3-act Winter Magic:
   // Act 1 (31.15s -> 34.5s): Radial snowflake wave expanding from the Christmas tree center
   const swAge = t - snowWaveStart;
+  if (swAge >= 0 && !snowWaveSfxFired && !manual) {
+    snowWaveSfxFired = true;
+    playSnowWaveSfx();
+  }
   snowWaveRingA.visible = swAge >= 0 && swAge < 3.1;
   if (snowWaveRingA.visible) {
     const u = swAge / 3.1;
@@ -3382,8 +3438,10 @@ function render(t) {
   }, snowDeepen > 0.005);
 
   // Act 3 (34.7s -> 38.6s): 4 intertwined spiraling columns of upward snowflakes summoning the 3D Snowman!
-  const smX = center.x + snowmanBaseOffset.x * Math.cos(viewerAngle * 0.35) + snowmanBaseOffset.z * Math.sin(viewerAngle * 0.35);
-  const smZ = center.z - snowmanBaseOffset.x * Math.sin(viewerAngle * 0.35) + snowmanBaseOffset.z * Math.cos(viewerAngle * 0.35);
+  const smOffX = narrow() ? 1.55 : snowmanBaseOffset.x;
+  const smOffZ = narrow() ? 2.75 : snowmanBaseOffset.z;
+  const smX = center.x + smOffX * Math.cos(viewerAngle * 0.35) + smOffZ * Math.sin(viewerAngle * 0.35);
+  const smZ = center.z - smOffX * Math.sin(viewerAngle * 0.35) + smOffZ * Math.cos(viewerAngle * 0.35);
   const spAge = t - spiralStart;
   const spActive = spAge >= 0 && spAge < 4.3;
   spiralBaseRing.visible = spActive;
@@ -3540,6 +3598,7 @@ renderer.domElement.addEventListener('pointerup', event => {
     qqxinGroup.getWorldPosition(wp);
     wp.y += 1.65;
     sparkle = { at: wp, time: nowSec };
+    playGiftChimeSfx();
     launchFirework(nowSec, true);
     giftBadge.textContent = '✦ 专属主角 · QQ 馨 ✦';
     giftTitle.textContent = '圣诞快乐，可爱的 QQ 馨';
@@ -3555,6 +3614,7 @@ renderer.domElement.addEventListener('pointerup', event => {
     snowmanGroup.getWorldPosition(wp);
     wp.y += 1.5;
     sparkle = { at: wp, time: nowSec };
+    playGiftChimeSfx();
     giftBadge.textContent = '✦ 冰雪小守护 · 圣诞雪人 ✦';
     giftTitle.textContent = '由魔法雪花凝聚而成的雪人';
     giftBody.textContent = '当整片冬夜的雪花为你旋转凝聚，我就诞生在圣诞树旁啦！这个冬天，我会一直守在这里，陪 QQ 馨看漫天雪落与星光烟花。';
@@ -3623,6 +3683,7 @@ play.onclick = () => {
   knock1Fired = false;
   knock2Fired = false;
   snowmanGreetFired = false;
+  snowWaveSfxFired = false;
   qqxinReactUntil = -99;
   if (chibiBubble) chibiBubble.classList.remove('show');
   closeGiftCard();
@@ -3678,12 +3739,29 @@ for (const ev of ['pointerdown', 'touchstart', 'keydown']) {
   });
 }
 
+let snowWaveSfxFired = false;
+function openIntroSeal() {
+  if (introOpened) return;
+  introOpened = true;
+  if (introSeal) introSeal.classList.add('opened');
+  playSealOpenSfx();
+  syncAudio();
+}
+if (introSeal) {
+  introSeal.addEventListener('click', openIntroSeal);
+  introSeal.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openIntroSeal(); }
+  });
+}
+
 addEventListener('resize', resize);
 sync();
 window.preview = {
   duration,
   seek(t) {
     manual = true;
+    introOpened = true;
+    if (introSeal) introSeal.classList.add('opened');
     elapsed = t;
     idleStart = 0;
     sync();
@@ -3691,8 +3769,30 @@ window.preview = {
   },
 };
 
+let preIntroClock = 0;
 function frame(now) {
   const dtSec = Math.min(0.1, (now - (previous ?? now)) / 1000);
+  if (!manual && !introOpened) {
+    // Gently animate snowfall & aurora behind the frosted intro seal while waiting for user click
+    preIntroClock += dtSec;
+    skyDomeMat.uniforms.time.value = preIntroClock;
+    mistMat.uniforms.time.value = preIntroClock;
+    auroraMatA.uniforms.time.value = preIntroClock;
+    auroraMatB.uniforms.time.value = preIntroClock;
+    skyStarMat.uniforms.time.value = preIntroClock;
+    snow.update((p, out) => {
+      out.set(
+        p.x + Math.sin(preIntroClock * 0.45 * p.drift + p.phase) * 0.92,
+        ((p.y - preIntroClock * (0.24 + p.size * 2.8)) % 21 + 21) % 21,
+        p.z + Math.cos(preIntroClock * 0.38 * p.drift + p.phase) * 0.45
+      );
+      return 0.24 + p.size * 1.15;
+    });
+    composer.render();
+    previous = now;
+    requestAnimationFrame(frame);
+    return;
+  }
   if (!manual && !paused && elapsed < duration) {
     const before = elapsed;
     elapsed = Math.min(duration, elapsed + dtSec);
@@ -3756,7 +3856,7 @@ Promise.all([
   prepareSnowman(snowman);
   resize();
   window.preview.ready = true;
-  syncAudio();
+  if (introOpened) syncAudio();
   requestAnimationFrame(frame);
 }).catch(error => {
   document.querySelector('.error').hidden = false;

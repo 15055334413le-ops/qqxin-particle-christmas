@@ -69,7 +69,17 @@ button[hidden]{display:none}
 @keyframes knockWave{0%{opacity:.95;transform:scale(.18)}65%{opacity:.48}100%{opacity:0;transform:scale(2.35)}}
 .chibi-bubble{position:absolute;left:50%;bottom:max(112px,18vh);transform:translate(-50%,10px) scale(.92);padding:9px 20px;border-radius:22px;border:1px solid rgba(232,244,255,.55);background:linear-gradient(160deg,rgba(26,36,74,.90),rgba(14,19,44,.92));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff8f0;font:14px/1.5 "Songti SC","Noto Serif CJK SC",system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 12px 34px rgba(4,8,28,.65),0 0 22px rgba(186,214,255,.28);pointer-events:none;opacity:0;transition:opacity 320ms ease,transform 380ms cubic-bezier(.22,1,.36,1);z-index:25;white-space:nowrap}
 .chibi-bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
-@media(max-width:660px){.title{left:5%;right:5%;top:9%;text-align:center}h1{font-size:clamp(45px,13vw,76px)}.rule::before{left:calc(50% - 2px)}.rule{margin:12px auto;background:linear-gradient(90deg,transparent,#cbb5f2,transparent)}}
+.intro-seal{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 48%,rgba(12,17,44,.32),rgba(6,9,26,.68));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:30;cursor:pointer;transition:opacity 850ms cubic-bezier(.22,1,.36,1),visibility 850ms}
+.intro-seal.opened{opacity:0;visibility:hidden;pointer-events:none}
+.seal-box{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;transform:translateY(-4px);transition:transform 700ms cubic-bezier(.22,1,.36,1)}
+.intro-seal.opened .seal-box{transform:scale(1.06)}
+.seal-emblem{position:relative;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;border:1.5px solid rgba(246,218,164,.72);background:radial-gradient(circle at 38% 34%,rgba(255,244,218,.26),rgba(130,174,242,.14) 55%,rgba(18,24,58,.78) 100%);box-shadow:0 0 36px rgba(196,214,255,.32),0 0 18px rgba(246,210,148,.28),inset 0 1px 4px rgba(255,255,255,.55);color:#fff2d6;font-size:32px;animation:sealPulse 3.2s ease-in-out infinite}
+.seal-emblem::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:1px dashed rgba(232,216,255,.36);animation:crestSpin 18s linear infinite}
+@keyframes sealPulse{0%,100%{transform:scale(1);box-shadow:0 0 32px rgba(196,214,255,.3),0 0 16px rgba(246,210,148,.25)}50%{transform:scale(1.045);box-shadow:0 0 46px rgba(206,226,255,.52),0 0 26px rgba(248,220,164,.42)}}
+.seal-to{margin:6px 0 0;font-weight:400;font-size:clamp(34px,7vw,54px);letter-spacing:-.02em;background:linear-gradient(120deg,#fff7eb 12%,#f5d6a0 50%,#dce8ff 90%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 18px rgba(196,178,245,.5))}
+.seal-sub{margin:0;color:#e9defc;font:14px/1.6 "Songti SC","Noto Serif CJK SC",system-ui,sans-serif;letter-spacing:.18em;text-shadow:0 2px 12px rgba(8,10,32,.8)}
+.seal-cta{margin-top:6px;padding:7px 22px;border-radius:99px;border:1px solid rgba(244,218,166,.52);background:linear-gradient(180deg,rgba(255,238,204,.20),rgba(164,198,255,.12));color:#fff5e2;font:13px system-ui;letter-spacing:.16em;box-shadow:0 6px 22px rgba(4,8,28,.45)}
+@media(max-width:660px){.title{left:5%;right:5%;top:5.5%;text-align:center}.title::before{inset:-28px -18px -28px -18px}h1{font-size:clamp(38px,11.5vw,64px)}.rule::before{left:calc(50% - 2px)}.rule{margin:10px auto;background:linear-gradient(90deg,transparent,#f2d29b,#cbb5f2,transparent)}.blessing{margin-top:8px;font-size:13px;line-height:1.62}.hint{margin-top:6px;font-size:11px;letter-spacing:.06em}.chibi-bubble{bottom:max(92px,14vh);font-size:13px;padding:7px 16px}.dock{bottom:max(16px,env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.title{transition:none}}
 </style>
 <main id="stage" aria-label="To.QQ馨">
@@ -80,6 +90,14 @@ button[hidden]{display:none}
 <div class="title"><h1>To.QQ馨</h1><span class="rule"></span><p class="blessing"><span>圣诞是冬的来信，而你是我的惊喜。</span><span>愿你喜欢的事都有回应，想见的人都能见到。</span><span>这个冬天，愿你每天都能遇见一点喜欢的事。</span></p><p class="hint">拖动旋转视角 · 点击树底礼盒拆惊喜 · 点击夜空放星愿灯</p></div>
 <div id="knock-ripple" class="knock-ripple" aria-hidden="true"></div>
 <div id="chibi-bubble" class="chibi-bubble" aria-live="polite"></div>
+<div id="intro-seal" class="intro-seal" role="button" tabindex="0" aria-label="点击开启给 QQ 馨的冬日来信">
+  <div class="seal-box">
+    <div class="seal-emblem" aria-hidden="true">❄</div>
+    <p class="seal-to">To.QQ馨</p>
+    <p class="seal-sub">一封来自冬夜的圣诞来信</p>
+    <span class="seal-cta">点击开启惊喜</span>
+  </div>
+</div>
 <div class="dock"><span class="dock-frost" aria-hidden="true"><svg viewBox="0 0 320 50" preserveAspectRatio="none"><defs><radialGradient id="cFrostR" cx="96%" cy="10%" r="30%"><stop offset="0%" stop-color="#e8f3ff" stop-opacity=".42"/><stop offset="55%" stop-color="#c6dfff" stop-opacity=".12"/><stop offset="100%" stop-color="#c6dfff" stop-opacity="0"/></radialGradient><radialGradient id="cFrostL" cx="4%" cy="92%" r="26%"><stop offset="0%" stop-color="#e8f3ff" stop-opacity=".34"/><stop offset="55%" stop-color="#c6dfff" stop-opacity=".09"/><stop offset="100%" stop-color="#c6dfff" stop-opacity="0"/></radialGradient></defs><rect width="320" height="50" fill="url(#cFrostR)"/><rect width="320" height="50" fill="url(#cFrostL)"/><g stroke="#e6f2ff" stroke-opacity=".38" stroke-width=".75" fill="none" stroke-linecap="round"><path d="M312,4 L298,15 M305,3 L301,11 M316,10 L306,17 M292,2 L286,9 M318,18 L310,22"/><path d="M8,46 L20,36 M14,48 L18,40 M4,39 L13,34 M26,48 L31,42"/></g></svg></span><svg class="dock-snow" viewBox="0 0 280 12" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="snowCap" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f9ff"/><stop offset="60%" stop-color="#dcebff"/><stop offset="100%" stop-color="#bcd6f7" stop-opacity=".82"/></linearGradient></defs><path d="M1,9 C12,3 28,2 44,4.5 C62,1.8 82,2.5 100,4.8 C122,1.5 148,2 170,4.5 C192,2 216,2.2 238,4.6 C254,2.2 268,3.2 279,9 C272,10.2 256,8.8 240,9.5 C216,10.2 192,8.8 168,9.4 C140,10.2 114,8.8 86,9.5 C58,10.2 32,8.8 1,9 Z" fill="url(#snowCap)"/></svg><button id="play" type="button" hidden>重播</button><button id="lights" type="button" hidden>重放灯光</button></div>
 <div id="gift-modal" class="gift-modal" role="dialog" aria-modal="true" aria-labelledby="gift-title">
   <div class="gift-card">
