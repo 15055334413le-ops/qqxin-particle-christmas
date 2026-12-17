@@ -653,18 +653,49 @@ scene.add(mistRing);
 
 // Sculta-sculpted Snowy Pine Forest, Nordic Winter Chalets & Cast-Iron Street Lamps
 const cabinWindowMats = [];
+// Dense multi-zone Nordic snowy pine forest (~680 instanced Sculta trees forming lush groves up to the mountain treeline)
 const forestConfigs = [];
-for (let i = 0; i < 164; i++) {
-  const ang = (i / 164) * tau + (random() - 0.5) * 0.08;
-  const dist = 17.2 + Math.pow(random(), 0.78) * 24.5;
+const cabinClearings = [
+  [-16.8, -22.5], [-9.8, -26.8], [-23.5, -15.5],
+  [14.2, -24.0], [21.8, -18.0], [7.4, -29.5],
+];
+function nearCabin(x, z) {
+  for (const [cx, cz] of cabinClearings) {
+    if (Math.hypot(x - cx, z - cz) < 3.6) return true;
+  }
+  return false;
+}
+function tryAddPine(x, z, scaleMin, scaleMax, liftExtra = 0) {
+  // Keep central frozen lake, foreground bay & camera corridor completely clear
+  if (z > 6.8 && Math.abs(x) < 13.8) return;
+  if (z > -2.5 && z < 14.5 && x > -15.5 && x < 14.5) return;
+  if (nearCabin(x, z)) return;
+  const scale = scaleMin + random() * (scaleMax - scaleMin);
+  const yBase = shoreElevation(x, z) - 0.10 + liftExtra;
+  forestConfigs.push({ x, y: yBase, z, scale, rot: random() * tau });
+}
+
+// Zone 1: Lakeshore foreground groves (clustered organic groupings)
+for (let i = 0; i < 180; i++) {
+  const ang = (i / 180) * tau + (random() - 0.5) * 0.09;
+  const dist = 17.4 + random() * 10.5;
+  tryAddPine(Math.cos(ang) * dist, Math.sin(ang) * dist, 0.72, 1.48);
+}
+// Zone 2: Dense mid-ground forest belt framing the entire valley
+for (let i = 0; i < 360; i++) {
+  const ang = (i / 360) * tau + (random() - 0.5) * 0.06;
+  const dist = 25.5 + random() * 17.5;
+  tryAddPine(Math.cos(ang) * dist, Math.sin(ang) * dist, 0.85, 1.85);
+}
+// Zone 3: Distant alpine foothill treeline blending forest seamlessly into the snowy mountains
+for (let i = 0; i < 240; i++) {
+  const ang = (i / 240) * tau + (random() - 0.5) * 0.05;
+  const dist = 40.0 + random() * 14.0;
   const x = Math.cos(ang) * dist;
   const z = Math.sin(ang) * dist;
-  // Keep clear camera corridors & open lakefront clearings around the chalets
-  if (z > 6.5 && Math.abs(x) < 13.8) continue;
-  if (z > -2 && z < 14 && x > -15 && x < 14) continue;
-  const scale = 0.72 + random() * 0.95;
-  const yBase = shoreElevation(x, z) - 0.08;
-  forestConfigs.push({ x, y: yBase, z, scale, rot: random() * tau });
+  if (z > 8) continue;
+  const slopeLift = Math.max(0, (dist - 38.0) * 0.16);
+  tryAddPine(x, z, 1.05, 2.15, slopeLift);
 }
 
 function prepareScultaForest(pineScene) {
