@@ -329,10 +329,60 @@ class CinematicDOFPass extends Pass {
   }
 }
 
-// Post-processing with Custom Cinematic DOF + UnrealBloomPass
+// Post-processing with Custom Cinematic DOF + UnrealBloomPass + OutputPass + Filmic Color Grading
+class FilmicGradePass extends Pass {
+  constructor() {
+    super();
+    this.uniforms = {
+      tDiffuse: { value: null },
+      uTime: { value: 0 },
+    };
+    this._mat = new T.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec4 tex = texture2D(tDiffuse, vUv);
+          vec3 col = tex.rgb;
+          // Filmic S-curve contrast lift (deeper rich midnight shadows, luminous highlights)
+          vec3 sCurve = col * col * (3.0 - 2.0 * col);
+          col = mix(col, sCurve, 0.24);
+          // Cinematic Split-Toning: cool midnight-indigo shadows + warm champagne-gold highlights
+          float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          vec3 shadowTint = vec3(0.92, 0.96, 1.08);
+          vec3 hiTint = vec3(1.05, 1.01, 0.96);
+          col *= mix(shadowTint, hiTint, smoothstep(0.18, 0.78, luma));
+          // Subtle filmic saturation boost for rich jewelry-like colors
+          col = mix(vec3(luma), col, 1.10);
+          // Gentle natural cinema-lens vignette drawing eye to the tree, QQxin & snowman
+          vec2 uvC = vUv - 0.5;
+          float vig = 1.0 - smoothstep(0.36, 0.88, length(uvC * vec2(1.08, 1.16))) * 0.28;
+          col *= vig;
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), tex.a);
+        }
+      `,
+    });
+    this._fsQuad = new FullScreenQuad(this._mat);
+  }
+  render(rendererRef, writeBuffer, readBuffer) {
+    this.uniforms.tDiffuse.value = readBuffer.texture;
+    if (this.renderToScreen) {
+      rendererRef.setRenderTarget(null);
+    } else {
+      rendererRef.setRenderTarget(writeBuffer);
+      if (this.clear) rendererRef.clear();
+    }
+    this._fsQuad.render(rendererRef);
+  }
+}
+
 let composer;
 let dofPass;
 let bloomPass;
+let gradePass;
 function setupComposer(w, h, pr) {
   const rtOptions = { type: T.HalfFloatType, samples: 4 };
   let rt;
@@ -346,9 +396,11 @@ function setupComposer(w, h, pr) {
   dofPass = new CinematicDOFPass(scene, camera);
   dofPass.setSize(w, h);
   composer.addPass(dofPass);
-  bloomPass = new UnrealBloomPass(new T.Vector2(w, h), 0.25, 0.48, 0.86);
+  bloomPass = new UnrealBloomPass(new T.Vector2(w, h), 0.26, 0.50, 0.84);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
+  gradePass = new FilmicGradePass();
+  composer.addPass(gradePass);
 }
 setupComposer(innerWidth, innerHeight, Math.min(devicePixelRatio, 1.5));
 
@@ -407,6 +459,14 @@ const skyDomeMat = new T.ShaderMaterial({
       vec3 moonDir = normalize(vec3(-0.42, 0.52, -0.74));
       float mGlow = pow(max(0.0, dot(vDir, moonDir)), 9.0);
       col += vec3(0.11, 0.15, 0.28) * mGlow;
+
+      // Wispy high-altitude noctilucent winter clouds drifting softly past the moon
+      vec2 cloudUv = vDir.xz / max(0.18, vDir.y + 0.14);
+      float cl1 = noise(cloudUv * 1.45 + vec2(time * 0.014, -time * 0.006));
+      float cl2 = noise(cloudUv * 3.1 - vec2(time * 0.009, time * 0.011));
+      float cloud = smoothstep(0.46, 0.82, cl1 * 0.65 + cl2 * 0.35) * smoothstep(0.04, 0.26, h) * (1.0 - smoothstep(0.45, 0.85, h));
+      vec3 cloudCol = mix(vec3(0.14, 0.18, 0.34), vec3(0.48, 0.58, 0.86), mGlow * 1.8 + 0.22);
+      col += cloudCol * cloud * 0.42;
 
       // Horizon winter mist lift
       float mist = exp(-abs(h - 0.01) * 18.0);
@@ -875,13 +935,14 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
       const x = Math.cos(ang) * rad;
       const z = Math.sin(ang) * rad;
       const camClear = 1.0 - 0.70 * smooth(0.12, 0.86, Math.sin(ang));
-      const nx = x * 0.036 + seedShift;
-      const nz = z * 0.036 - seedShift * 0.7;
-      const macro = ridgedFbm(nx, nz, 5);
-      const mid = ridgedFbm(x * 0.095 - seedShift, z * 0.095 + seedShift, 3) * 0.28;
-      const detail = valueNoise2(x * 0.18 + seedShift * 2.1, z * 0.18) * 0.14;
-      const peak = (macro * 0.86 + mid + detail) * maxHeight * Math.pow(Math.max(0, ridgeProfile), 0.76) * camClear;
-      const y = -0.50 + peak;
+      const nx = x * 0.026 + seedShift;
+      const nz = z * 0.026 - seedShift * 0.7;
+      const macro = Math.pow(Math.max(0.0, ridgedFbm(nx, nz, 5)), 0.78);
+      const shoulder = valueNoise2(x * 0.022 - seedShift, z * 0.022 + seedShift) * 0.38;
+      const mid = ridgedFbm(x * 0.075 - seedShift, z * 0.075 + seedShift, 3) * 0.20;
+      const detail = valueNoise2(x * 0.16 + seedShift * 2.1, z * 0.16) * 0.10;
+      const peak = (macro * 0.62 + shoulder + mid + detail) * maxHeight * Math.pow(Math.max(0, ridgeProfile), 0.84) * camClear;
+      const y = -0.55 + peak;
       verts.push(x, y, z);
       uvs.push(u, clamp(peak / maxHeight));
     }
@@ -975,9 +1036,9 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
   scene.add(m);
   return m;
 }
-createMountainRange(34, 52, 10.5, 240, 0.6, '#0f1832', '#223460');
-createMountainRange(46, 70, 19.5, 280, 2.5, '#0d152d', '#243564');
-createMountainRange(66, 102, 30.0, 320, 5.4, '#0a1024', '#1d2b54');
+createMountainRange(34, 56, 9.8, 240, 0.6, '#0f1832', '#223460');
+createMountainRange(48, 76, 17.2, 280, 2.5, '#0d152d', '#243564');
+createMountainRange(68, 108, 24.5, 320, 5.4, '#0a1024', '#1d2b54');
 
 // Soft aerial-perspective winter mist veil hugging the mountain foothills
 const mistMat = new T.ShaderMaterial({
@@ -1839,6 +1900,24 @@ const floorMat = new T.ShaderMaterial({
     uniform vec3 ship, box;
     uniform float time, glow, treeGlow, lampGlow, shipGlow, boxShadow, boxHalo, snowCover;
     float hash(vec2 n) { return fract(sin(dot(n, vec2(37.12, 67.76))) * 43758.5453); }
+    vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+    // Voronoi glacial ice crack network
+    float iceCracks(vec2 uv) {
+      vec2 i = floor(uv), f = fract(uv);
+      float d1 = 8.0, d2 = 8.0;
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(float(x), float(y));
+          vec2 o = hash2(i + g);
+          vec2 r = g + o - f;
+          float d = dot(r, r);
+          if (d < d1) { d2 = d1; d1 = d; }
+          else if (d < d2) { d2 = d; }
+        }
+      }
+      float edge = sqrt(d2) - sqrt(d1);
+      return 1.0 - smoothstep(0.0, 0.045, edge);
+    }
     void main() {
       float r = length(p.xz);
       float streak = pow(max(0.0, 0.5 + 0.5 * sin(p.z * 11.5 + sin(p.x * 2.2) * 2.1)), 13.0);
@@ -1848,17 +1927,24 @@ const floorMat = new T.ShaderMaterial({
       // Soft circular crystalline ice micro-glitter (no blocky squares)
       float glitterPhase = hash(cell + 19.3) * 6.2831;
       float sparkDot = exp(-dot(cellUv, cellUv) * 44.0);
-      float glitter = step(0.92, cold) * sparkDot * pow(max(0.0, 0.5 + 0.5 * sin(time * 2.6 + glitterPhase)), 4.0) * exp(-r * 0.09);
+      float glitter = step(0.915, cold) * sparkDot * pow(max(0.0, 0.5 + 0.5 * sin(time * 2.6 + glitterPhase)), 4.0) * exp(-r * 0.09);
+
+      // Subtle translucent glacial ice cracks catching moonlight & tree glow
+      float cracks = iceCracks(p.xz * 0.34 + vec2(sin(p.z * 0.15) * 0.4, 0.0)) * exp(-r * 0.065);
 
       float reflected = exp(-length(p.xz * vec2(0.36, 0.21))) * glow;
       vec3 viewDir = normalize(cameraPosition - p);
       float fresnel = pow(max(0.0, 1.0 - abs(viewDir.y)), 2.9);
 
+      // Shimmering silver moonlight reflection path across the frozen lake from upper-left moon
+      float moonLane = exp(-pow((p.x + 3.2 - p.z * 0.24) * 0.22, 2.0)) * smoothstep(18.0, -18.0, p.z);
+      float moonShimmer = moonLane * (0.30 + 0.70 * pow(max(0.0, 0.5 + 0.5 * sin(p.z * 6.5 + sin(p.x * 3.1 + time * 0.4) * 1.6)), 6.0));
+
       vec2 mirrorAt = p.xz + viewDir.xz * clamp(0.68 + 0.60 * p.z, 0.0, 6.2);
       vec2 treeAt = vec2((mirrorAt.x - 0.18) * 0.62, (p.z - 1.55) * 0.23);
-      float reflection = exp(-dot(treeAt, treeAt)) * treeGlow * (0.28 + streak * 0.72);
+      float reflection = exp(-dot(treeAt, treeAt)) * treeGlow * (0.34 + streak * 0.66);
       // Subtle golden reflection tint from ornaments/garland
-      float goldRefl = exp(-dot(treeAt * 1.18, treeAt * 1.18)) * treeGlow * (0.25 + 0.75 * streak);
+      float goldRefl = exp(-dot(treeAt * 1.16, treeAt * 1.16)) * treeGlow * (0.28 + 0.72 * streak);
 
       vec2 shipAt = (p.xz - ship.xz) * vec2(0.50, 0.26);
       float shipLight = exp(-dot(shipAt, shipAt)) * shipGlow;
@@ -1873,15 +1959,17 @@ const floorMat = new T.ShaderMaterial({
 
       // Subtle aurora reflection on distant ice
       float auroraWave = 0.5 + 0.5 * sin(p.x * 0.32 + time * 0.35 + sin(p.z * 0.2));
-      vec3 auroraRefl = mix(vec3(0.08, 0.16, 0.28), vec3(0.18, 0.11, 0.30), auroraWave) * fresnel * 0.42;
+      vec3 auroraRefl = mix(vec3(0.08, 0.18, 0.30), vec3(0.20, 0.12, 0.34), auroraWave) * fresnel * 0.52;
 
       // Tree-base frosted snow halo ring
       float distTree = length(p.xz - vec2(0.15, 0.2));
-      float baseHalo = exp(-pow((distTree - 2.6) * 0.85, 2.0)) * treeGlow * 0.22;
+      float baseHalo = exp(-pow((distTree - 2.6) * 0.85, 2.0)) * treeGlow * 0.24;
 
-      vec3 c = vec3(0.026, 0.042, 0.095) + cold * 0.008 + streak * 0.026 * exp(-r * 0.10);
-      c += auroraRefl * 0.90;
-      c += vec3(0.24, 0.25, 0.54) * reflected + vec3(0.46, 0.36, 0.84) * reflection + vec3(0.46, 0.32, 0.18) * goldRefl * 0.68;
+      vec3 c = vec3(0.022, 0.036, 0.086) + cold * 0.007 + streak * 0.026 * exp(-r * 0.10);
+      c += auroraRefl;
+      c += vec3(0.28, 0.36, 0.62) * moonShimmer * (0.42 + fresnel * 0.65);
+      c += vec3(0.32, 0.44, 0.72) * cracks * (0.24 + treeGlow * 0.28 + moonShimmer * 0.45);
+      c += vec3(0.24, 0.25, 0.54) * reflected + vec3(0.52, 0.40, 0.92) * reflection + vec3(0.52, 0.36, 0.18) * goldRefl * 0.72;
       c += vec3(0.10, 0.16, 0.34) * ice * fresnel + vec3(0.28, 0.15, 0.11) * shipLight + vec3(0.45, 0.30, 0.62) * pulse;
       c += vec3(0.14, 0.18, 0.42) * underside + vec3(0.28, 0.28, 0.56) * detail;
       c += vec3(0.52, 0.58, 0.90) * baseHalo;
@@ -1891,7 +1979,7 @@ const floorMat = new T.ShaderMaterial({
       c += vec3(0.92, 0.96, 1.0) * glitter * (0.55 + treeGlow * 0.85 + snowCover * 1.35);
       c *= 1.0 - contact * 0.62 - sleighShadow;
 
-      float alpha = (0.64 + fresnel * 0.22 + reflected * 0.16 + reflection * 0.14 + contact * 0.24) * exp(-r * 0.032) * (1.0 - smoothstep(16.0, 38.0, r));
+      float alpha = (0.68 + fresnel * 0.22 + reflected * 0.16 + reflection * 0.15 + contact * 0.24) * exp(-r * 0.030) * (1.0 - smoothstep(16.0, 38.0, r));
       gl_FragColor = vec4(c, alpha);
     }
   `,
@@ -2329,9 +2417,32 @@ function prepareQQxin(model) {
         node.material = node.material.clone();
         node.material.bumpMap = velvetBumpTex;
         node.material.bumpScale = 0.014;
+      } else if (name.includes('skin')) {
+        // Warm translucent Pixar-style skin subsurface tint so her face glows gently in cool winter light
+        node.material = new T.MeshPhysicalMaterial({
+          color: '#ffe0d4',
+          emissive: '#3b1812',
+          emissiveIntensity: 0.18,
+          roughness: 0.44,
+          sheen: 0.45,
+          sheenColor: new T.Color('#ffd6c8'),
+        });
       }
     }
   });
+  // Delicate glowing crystal snowflake hairclip perched on QQxin's right hair temple!
+  const clipGroup = new T.Group();
+  clipGroup.position.set(0.20, 1.66, 0.16);
+  clipGroup.rotation.set(0.2, 0.5, -0.35);
+  const clipMat = new T.MeshStandardMaterial({ color: '#eef6ff', emissive: '#a8d4ff', emissiveIntensity: 1.4, metalness: 0.6, roughness: 0.15 });
+  for (let k = 0; k < 3; k++) {
+    const bar = new T.Mesh(new T.BoxGeometry(0.11, 0.014, 0.012), clipMat);
+    bar.rotation.z = (k * Math.PI) / 3;
+    clipGroup.add(bar);
+  }
+  const clipGem = new T.Mesh(new T.OctahedronGeometry(0.022, 0), gold);
+  clipGroup.add(clipGem);
+  qqxinGroup.add(clipGroup);
   qqxinGroup.add(model);
 }
 
@@ -2849,6 +2960,18 @@ const snow = particleCloud(Array.from({ length: 1400 }, () => {
     kind: big ? 0.85 : 0.15,
   };
 }), 'snow');
+
+// Soft dreamy foreground floating bokeh dust orbs (cinema lens atmosphere!)
+const fgBokeh = particleCloud(Array.from({ length: 42 }, (_, i) => ({
+  x: (random() - 0.5) * 26,
+  y: 0.6 + random() * 9.5,
+  z: 4.5 + random() * 11.0,
+  phase: random() * tau,
+  speed: 0.18 + random() * 0.35,
+  size: 0.28 + random() * 0.42,
+  color: i % 3 === 0 ? 3 : (i % 2 ? 0 : 1),
+  kind: 0,
+})));
 
 const dust = particleCloud(Array.from({ length: 340 }, () => ({
   a: random() * tau,
@@ -3503,6 +3626,15 @@ function render(t) {
     return 0.24 + p.size * 1.15;
   });
 
+  fgBokeh.update((p, out) => {
+    out.set(
+      p.x + Math.sin(t * p.speed + p.phase) * 1.25,
+      p.y + Math.cos(t * p.speed * 0.75 + p.phase) * 0.55,
+      p.z
+    );
+    return (0.14 + 0.12 * Math.sin(t * 1.4 + p.phase)) * ease(0, 2.0, t);
+  });
+
   ring.visible = dt >= 0 && dt < 1.35;
   ring.scale.setScalar(0.22 + Math.max(0, dt) * 3.8);
   ring.material.opacity = 0.85 * (1 - smooth(0, 1.35, dt));
@@ -3913,7 +4045,7 @@ function resize() {
   const px = innerHeight * pr;
   skyStarMat.uniforms.pixels.value = px;
   fwMat.uniforms.pixels.value = px;
-  for (const c of [tree, needles, branchHalo, fragments, snow, deepSnow, radialSnowBurst, snowmanSpiral, dust, wake, hoofSparks, breathMist, dropTrail, lightRunner, touchStars, glimmer]) {
+  for (const c of [tree, needles, branchHalo, fgBokeh, fragments, snow, deepSnow, radialSnowBurst, snowmanSpiral, dust, wake, hoofSparks, breathMist, dropTrail, lightRunner, touchStars, glimmer]) {
     c.mat.uniforms.pixels.value = px;
   }
   render(currentTime());
