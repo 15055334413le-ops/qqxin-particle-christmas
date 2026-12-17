@@ -4,6 +4,9 @@ import { build } from 'esbuild';
 const modelPaths = {
   santa: './santa-claus-character.glb',
   reindeer: './christmas-reindeer.glb',
+  pine: './snowy-pine.glb',
+  chalet: './winter-chalet.glb',
+  lamp: './winter-lamp.glb',
 };
 const models = Object.fromEntries(await Promise.all(
   Object.entries(modelPaths).map(async ([name, path]) => {

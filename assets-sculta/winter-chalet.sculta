@@ -1,0 +1,99 @@
+# Nordic Winter Chalet — sculpted with Sculta-Pipe (Z-up, meters)
+# Base stone foundation
+foundation = box(2.36, 1.96, 0.34, z0=0)
+  | bevel(vertical, 0.06, segs=2)
+  | mat("stone_base", color=(0.24, 0.27, 0.38), roughness=0.88)
+
+# Main timber cabin walls with vertical corner bevels
+walls = box(2.16, 1.76, 1.38, z0=0.32)
+  | bevel(vertical, 0.05, segs=2)
+  | mat("timber_wall", color=(0.32, 0.20, 0.17), roughness=0.82)
+
+# Horizontal log-corner trim accents (front & back corners)
+corner_logs = [
+  cyl(0.065, 1.40, segs=10, at=(-1.07, -0.87, 1.01)),
+  cyl(0.065, 1.40, segs=10, at=(1.07, -0.87, 1.01)),
+  cyl(0.065, 1.40, segs=10, at=(-1.07, 0.87, 1.01)),
+  cyl(0.065, 1.40, segs=10, at=(1.07, 0.87, 1.01)),
+] | mat("timber_trim", color=(0.24, 0.14, 0.12), roughness=0.85)
+
+# Gable front & back triangular upper walls (extruded along Y, rotated onto Y)
+_gable_poly = [(-1.08, 0.0), (1.08, 0.0), (0.0, 0.98)]
+gable = extrude2d(_gable_poly, -0.88, 0.88)
+  | rot(90, 0, 0)
+  | move(0, 0, 1.68)
+  | mat("timber_gable", color=(0.30, 0.19, 0.16), roughness=0.84)
+
+# Pitched dual-slope dark wooden roof
+_roof_poly = [(-1.42, -0.14), (0.0, 1.14), (1.42, -0.14), (1.30, -0.26), (0.0, 0.94), (-1.30, -0.26)]
+roof_wood = extrude2d(_roof_poly, -1.16, 1.16)
+  | rot(90, 0, 0)
+  | move(0, 0, 1.68)
+  | mat("roof_wood", color=(0.18, 0.14, 0.22), roughness=0.78)
+
+# Sculpted thick snow blanket resting on the pitched roof
+_snow_poly = [(-1.46, -0.09), (0.0, 1.24), (1.46, -0.09), (1.40, -0.18), (0.0, 1.10), (-1.40, -0.18)]
+roof_snow = extrude2d(_snow_poly, -1.19, 1.19)
+  | rot(90, 0, 0)
+  | move(0, 0, 1.71)
+  | mat("roof_snow", color=(0.86, 0.91, 1.0), roughness=0.58)
+
+# Ridge snow bolster along the top crest
+roof_crest = cyl(0.11, 2.38, segs=12, axis=y, at=(0, 0, 2.91))
+  | mat("roof_snow_crest", color=(0.90, 0.94, 1.0), roughness=0.55)
+
+# Stone chimney with beveled cap and snow pillow
+chimney = box(0.36, 0.36, 1.22, at=(0.56, -0.28, 2.38))
+  | bevel(vertical, 0.03, segs=2)
+  | mat("chimney_stone", color=(0.28, 0.30, 0.42), roughness=0.88)
+
+chimney_cap = box(0.44, 0.44, 0.10, at=(0.56, -0.28, 3.00))
+  | bevel(vertical, 0.03, segs=2)
+  | mat("chimney_snow", color=(0.88, 0.92, 1.0), roughness=0.56)
+
+# Warm glowing front, back & side windows (emissive amber glass)
+win_glass = [
+  box(0.46, 0.08, 0.48, at=(-0.56, 0.89, 1.06)),
+  box(0.46, 0.08, 0.48, at=(0.56, 0.89, 1.06)),
+  box(0.34, 0.08, 0.34, at=(0.0, 0.89, 2.02)),
+  box(0.46, 0.08, 0.48, at=(-0.56, -0.89, 1.06)),
+  box(0.46, 0.08, 0.48, at=(0.56, -0.89, 1.06)),
+  box(0.34, 0.08, 0.34, at=(0.0, -0.89, 2.02)),
+  box(0.08, 0.46, 0.48, at=(1.09, 0.0, 1.06)),
+  box(0.08, 0.46, 0.48, at=(-1.09, 0.0, 1.06)),
+] | mat("window_glow", color=(1.0, 0.86, 0.56), emissive=(1.0, 0.68, 0.28), emissive_strength=2.2, roughness=0.18)
+
+# Wooden window frames & cross mullions (both front and back facades)
+win_frames = [
+  box(0.54, 0.10, 0.06, at=(-0.56, 0.90, 0.81)),
+  box(0.54, 0.10, 0.06, at=(-0.56, 0.90, 1.31)),
+  box(0.05, 0.10, 0.48, at=(-0.56, 0.91, 1.06)),
+  box(0.46, 0.10, 0.05, at=(-0.56, 0.91, 1.06)),
+  box(0.54, 0.10, 0.06, at=(0.56, 0.90, 0.81)),
+  box(0.54, 0.10, 0.06, at=(0.56, 0.90, 1.31)),
+  box(0.05, 0.10, 0.48, at=(0.56, 0.91, 1.06)),
+  box(0.46, 0.10, 0.05, at=(0.56, 0.91, 1.06)),
+  box(0.05, 0.10, 0.34, at=(0.0, 0.91, 2.02)),
+  box(0.34, 0.10, 0.05, at=(0.0, 0.91, 2.02)),
+  box(0.54, 0.10, 0.06, at=(-0.56, -0.90, 0.81)),
+  box(0.54, 0.10, 0.06, at=(-0.56, -0.90, 1.31)),
+  box(0.05, 0.10, 0.48, at=(-0.56, -0.91, 1.06)),
+  box(0.46, 0.10, 0.05, at=(-0.56, -0.91, 1.06)),
+  box(0.54, 0.10, 0.06, at=(0.56, -0.90, 0.81)),
+  box(0.54, 0.10, 0.06, at=(0.56, -0.90, 1.31)),
+  box(0.05, 0.10, 0.48, at=(0.56, -0.91, 1.06)),
+  box(0.46, 0.10, 0.05, at=(0.56, -0.91, 1.06)),
+  box(0.05, 0.10, 0.34, at=(0.0, -0.91, 2.02)),
+  box(0.34, 0.10, 0.05, at=(0.0, -0.91, 2.02)),
+] | mat("window_frame", color=(0.20, 0.13, 0.12), roughness=0.80)
+
+# Cozy front porch door, canopy & warm lantern
+door = box(0.44, 0.08, 0.86, at=(0.0, 0.89, 0.76))
+  | mat("door_wood", color=(0.24, 0.13, 0.10), roughness=0.78)
+
+porch_step = box(0.76, 0.42, 0.24, at=(0.0, 1.06, 0.12))
+  | bevel(vertical, 0.04, segs=2)
+  | mat("porch_stone", color=(0.28, 0.31, 0.43), roughness=0.85)
+
+porch_lamp = sphere(0.065, segs=12, at=(0.30, 0.96, 1.24))
+  | mat("porch_lamp", color=(1.0, 0.90, 0.65), emissive=(1.0, 0.72, 0.34), emissive_strength=2.4, roughness=0.15)

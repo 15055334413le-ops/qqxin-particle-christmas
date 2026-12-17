@@ -1,0 +1,26 @@
+# Vintage Nordic Cast-Iron Winter Street Lamp — Sculta-Pipe (Z-up, meters)
+pedestal = revolve([
+  (0.20, 0.00), (0.20, 0.14), (0.14, 0.24), (0.12, 0.52),
+  (0.075, 0.64), (0.06, 2.30), (0.095, 2.38), (0.065, 2.48)
+], segs=12)
+  | mat("cast_iron", color=(0.14, 0.15, 0.22), metallic=0.82, roughness=0.35)
+
+# Decorative cross-bar near top
+crossbar = cyl(0.025, 0.46, segs=8, axis=x, at=(0, 0, 2.22))
+  | mat("iron_bar", color=(0.14, 0.15, 0.22), metallic=0.82, roughness=0.35)
+
+# Hexagonal glowing lantern glass
+lantern_glass = cone(0.11, 0.16, 0.34, z0=2.48)
+  | mat("lantern_glow", color=(1.0, 0.90, 0.64), emissive=(1.0, 0.72, 0.32), emissive_strength=2.5, roughness=0.15)
+
+# Ornate lantern roof cap + finial
+lantern_cap = revolve([
+  (0.20, 2.81), (0.15, 2.90), (0.05, 2.98), (0.02, 3.08), (0.001, 3.12)
+], segs=12)
+  | mat("lantern_iron", color=(0.14, 0.15, 0.22), metallic=0.82, roughness=0.32)
+
+# Soft snow cap resting on lantern roof
+snow_cap = revolve([
+  (0.19, 2.84), (0.13, 2.94), (0.05, 3.01), (0.001, 3.03)
+], segs=12)
+  | mat("lamp_snow", color=(0.88, 0.93, 1.0), roughness=0.52)

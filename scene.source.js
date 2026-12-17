@@ -350,13 +350,119 @@ const moonHalo = new T.Sprite(new T.SpriteMaterial({ map: moonHaloTex, transpare
 moonHalo.scale.setScalar(26);
 moonGroup.add(moonHalo);
 
-// Procedural 3D Snow-Capped Alpine Mountain Ring (two overlapping ranges for depth)
-function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tintLow, tintHigh) {
-  const segR = 8;
+// Procedural High-Detail Ridged Multifractal Alpine Mountain Ranges + Snowy Shoreline
+function hash2(x, y) {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+function valueNoise2(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy);
+  const c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uy);
+}
+function ridgedFbm(x, y, octaves = 4) {
+  let sum = 0, amp = 0.55, freq = 1.0, weight = 1.0;
+  for (let o = 0; o < octaves; o++) {
+    let n = 1.0 - Math.abs(valueNoise2(x * freq, y * freq) * 2.0 - 1.0);
+    n = n * n * weight;
+    weight = clamp(n * 1.85);
+    sum += n * amp;
+    freq *= 2.07;
+    amp *= 0.48;
+  }
+  return sum;
+}
+
+function shoreElevation(x, z) {
+  const r = Math.hypot(x, z);
+  const bank = smooth(15.5, 34.0, r);
+  const undulation = (valueNoise2(x * 0.08 + 3.1, z * 0.08 - 1.7) * 1.1 + valueNoise2(x * 0.19, z * 0.19) * 0.35);
+  return -0.05 + bank * (0.45 + undulation * 1.25);
+}
+
+// Gentle undulating snow-covered lakeshore banks framing the frozen lake
+function createSnowyShoreline() {
+  const segR = 14, segA = 140;
   const geo = new T.BufferGeometry();
-  const verts = [];
-  const uvs = [];
-  const indices = [];
+  const verts = [], uvs = [], indices = [];
+  for (let ir = 0; ir <= segR; ir++) {
+    const v = ir / segR;
+    const rad = lerp(14.5, 44.0, v);
+    for (let ia = 0; ia <= segA; ia++) {
+      const u = ia / segA;
+      const ang = u * tau;
+      const x = Math.cos(ang) * rad;
+      const z = Math.sin(ang) * rad;
+      const camDip = 1.0 - 0.72 * smooth(0.32, 0.92, Math.sin(ang));
+      const y = -0.14 + Math.pow(v, 1.35) * (0.45 + valueNoise2(x * 0.09 + 2.4, z * 0.09) * 1.65) * camDip;
+      verts.push(x, y, z);
+      uvs.push(u, v);
+    }
+  }
+  const stride = segA + 1;
+  for (let ir = 0; ir < segR; ir++) {
+    for (let ia = 0; ia < segA; ia++) {
+      const a = ir * stride + ia, b = a + 1, c = a + stride, d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    uniforms: { fogColor: { value: new T.Color('#0c1126') } },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vWorld;
+      varying float vRadial;
+      void main() {
+        vNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        vRadial = uv.y;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormal;
+      varying vec3 vWorld;
+      varying float vRadial;
+      uniform vec3 fogColor;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() {
+        vec3 n = normalize(vNormal);
+        vec3 moonDir = normalize(vec3(-0.42, 0.62, -0.66));
+        float diff = max(0.0, dot(n, moonDir));
+        vec3 shadowSnow = vec3(0.14, 0.19, 0.34);
+        vec3 litSnow = vec3(0.56, 0.65, 0.86);
+        vec3 col = mix(shadowSnow, litSnow, diff * 0.72 + 0.22);
+        // Subtle icy snow sparkle
+        vec2 cell = floor(vWorld.xz * 8.0);
+        vec2 f = fract(vWorld.xz * 8.0) - 0.5;
+        float glit = step(0.94, hash(cell)) * exp(-dot(f, f) * 42.0);
+        col += vec3(0.5, 0.6, 0.9) * glit;
+        float distFog = smoothstep(26.0, 52.0, length(vWorld.xz));
+        col = mix(col, fogColor, distFog * 0.55);
+        float edgeAlpha = smoothstep(0.0, 0.18, vRadial) * (1.0 - smoothstep(0.88, 1.0, vRadial));
+        gl_FragColor = vec4(col, edgeAlpha * 0.96);
+      }
+    `,
+  });
+  const m = new T.Mesh(geo, mat);
+  m.renderOrder = -3;
+  scene.add(m);
+}
+createSnowyShoreline();
+
+function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tintLow, tintHigh) {
+  const segR = 22;
+  const geo = new T.BufferGeometry();
+  const verts = [], uvs = [], indices = [];
   for (let ir = 0; ir <= segR; ir++) {
     const v = ir / segR;
     const rad = lerp(innerR, outerR, v);
@@ -366,25 +472,21 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
       const ang = u * tau;
       const x = Math.cos(ang) * rad;
       const z = Math.sin(ang) * rad;
-      // Keep the camera corridor behind z > 16 lower so it never blocks camera views
-      const camClear = 1.0 - 0.65 * smooth(0.15, 0.85, Math.sin(ang));
-      const f1 = Math.abs(Math.sin(ang * 5.0 + seedShift));
-      const f2 = Math.abs(Math.sin(ang * 11.0 - seedShift * 1.7 + v * 2.1));
-      const f3 = 0.5 + 0.5 * Math.sin(ang * 23.0 + seedShift * 3.1 + v * 5.0);
-      const peak = (0.38 * f1 + 0.36 * f2 + 0.26 * f3) * maxHeight * Math.pow(maxZero(ridgeProfile), 0.78) * camClear;
-      const y = -0.35 + peak;
+      const camClear = 1.0 - 0.68 * smooth(0.12, 0.86, Math.sin(ang));
+      const nx = x * 0.042 + seedShift;
+      const nz = z * 0.042 - seedShift * 0.7;
+      const macro = ridgedFbm(nx, nz, 4);
+      const detail = valueNoise2(x * 0.13 + seedShift * 2.1, z * 0.13) * 0.22;
+      const peak = (macro * 0.92 + detail) * maxHeight * Math.pow(Math.max(0, ridgeProfile), 0.72) * camClear;
+      const y = -0.45 + peak;
       verts.push(x, y, z);
-      uvs.push(u, peak / maxHeight);
+      uvs.push(u, clamp(peak / maxHeight));
     }
   }
-  function maxZero(val) { return val > 0 ? val : 0; }
   const stride = segAngle + 1;
   for (let ir = 0; ir < segR; ir++) {
     for (let ia = 0; ia < segAngle; ia++) {
-      const a = ir * stride + ia;
-      const b = a + 1;
-      const c = a + stride;
-      const d = c + 1;
+      const a = ir * stride + ia, b = a + 1, c = a + stride, d = c + 1;
       indices.push(a, c, b, b, c, d);
     }
   }
@@ -397,7 +499,7 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
     uniforms: {
       tintLow: { value: new T.Color(tintLow) },
       tintHigh: { value: new T.Color(tintHigh) },
-      fogColor: { value: new T.Color('#0d1228') },
+      fogColor: { value: new T.Color('#0c1126') },
     },
     vertexShader: `
       varying vec3 vNormal;
@@ -418,24 +520,32 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
       uniform vec3 tintLow;
       uniform vec3 tintHigh;
       uniform vec3 fogColor;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
+                   mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
+      }
       void main() {
         vec3 n = normalize(vNormal);
+        // Micro-rock crag modulation in fragment shader for crisp alpine cliffs
+        float crag = noise(vWorld.xz * 0.24) * 0.6 + noise(vWorld.xz * 0.65 + vWorld.y * 0.4) * 0.4;
         vec3 moonDir = normalize(vec3(-0.42, 0.56, -0.71));
         vec3 rimDir = normalize(vec3(0.45, 0.42, -0.78));
         float diff = max(0.0, dot(n, moonDir));
-        float rimLight = pow(max(0.0, dot(n, rimDir)), 2.5);
-        // Snow settles on higher elevations and gentler slopes
-        float snowLine = smoothstep(0.24, 0.62, vElev + n.y * 0.28 + diff * 0.14);
-        vec3 rock = mix(tintLow, tintHigh, diff * 0.65 + vElev * 0.35);
-        vec3 snowCol = mix(vec3(0.42, 0.50, 0.74), vec3(0.84, 0.89, 1.0), diff * 0.75 + 0.25);
+        float rimLight = pow(max(0.0, dot(n, rimDir)), 2.8);
+        // Realistic snow deposition on gentler slopes & upper alpine ridges
+        float slope = clamp(n.y, 0.0, 1.0);
+        float snowLine = smoothstep(0.28, 0.62, vElev * 0.82 + slope * 0.42 + (crag - 0.5) * 0.22);
+        vec3 rock = mix(tintLow, tintHigh, diff * 0.55 + crag * 0.45);
+        vec3 snowCol = mix(vec3(0.32, 0.41, 0.66), vec3(0.86, 0.91, 1.0), diff * 0.72 + 0.22 + crag * 0.10);
         vec3 col = mix(rock, snowCol, snowLine);
-        // Aurora/moon atmospheric rim along mountain crests
-        col += vec3(0.20, 0.34, 0.52) * rimLight * smoothstep(0.2, 0.85, vElev);
-        // Smooth distance & foot fog blend into the icy horizon
+        col += vec3(0.22, 0.36, 0.58) * rimLight * smoothstep(0.18, 0.85, vElev);
         float dist = length(vWorld.xz);
-        float footFog = 1.0 - smoothstep(-0.2, 4.8, vWorld.y);
-        float distFog = smoothstep(38.0, 108.0, dist);
-        col = mix(col, fogColor, clamp(footFog * 0.62 + distFog * 0.58, 0.0, 0.88));
+        float footFog = 1.0 - smoothstep(-0.2, 4.2, vWorld.y);
+        float distFog = smoothstep(42.0, 110.0, dist);
+        col = mix(col, fogColor, clamp(footFog * 0.56 + distFog * 0.54, 0.0, 0.86));
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -445,103 +555,124 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
   scene.add(m);
   return m;
 }
-createMountainRange(38, 62, 13.5, 110, 0.8, '#101830', '#24325c');
-createMountainRange(58, 92, 24.0, 128, 2.3, '#0c1228', '#1f2d56');
+createMountainRange(36, 62, 16.5, 200, 1.4, '#0f162e', '#263664');
+createMountainRange(56, 94, 28.0, 220, 4.7, '#0b1126', '#1e2c54');
 
-// Instanced Snowy Winter Pine Forest framing the frozen lake (176 trees, 5 draw calls total)
+// Sculta-sculpted Snowy Pine Forest, Nordic Winter Chalets & Cast-Iron Street Lamps
+const cabinWindowMats = [];
 const forestConfigs = [];
-for (let i = 0; i < 176; i++) {
-  const ang = (i / 176) * tau + (random() - 0.5) * 0.08;
-  const dist = 16.5 + Math.pow(random(), 0.75) * 26.0;
+for (let i = 0; i < 164; i++) {
+  const ang = (i / 164) * tau + (random() - 0.5) * 0.08;
+  const dist = 17.2 + Math.pow(random(), 0.78) * 24.5;
   const x = Math.cos(ang) * dist;
   const z = Math.sin(ang) * dist;
-  // Keep a wide clear corridor around the front/right camera paths so nothing blocks the hero
-  if (z > 6.5 && Math.abs(x) < 13.5) continue;
-  // Keep a clear scenic bay in the center-left foreground for the title & lake view
+  // Keep clear camera corridors & open lakefront clearings around the chalets
+  if (z > 6.5 && Math.abs(x) < 13.8) continue;
   if (z > -2 && z < 14 && x > -15 && x < 14) continue;
-  const scale = 0.72 + random() * 1.15;
-  const yBase = -0.06 + Math.max(0, (dist - 28) * 0.08);
+  const scale = 0.72 + random() * 0.95;
+  const yBase = shoreElevation(x, z) - 0.08;
   forestConfigs.push({ x, y: yBase, z, scale, rot: random() * tau });
 }
-const treeCount = forestConfigs.length;
-const pineTrunkMat = new T.MeshStandardMaterial({ color: '#2b1e28', roughness: 0.9, metalness: 0.02 });
-const pineDarkMat = new T.MeshStandardMaterial({ color: '#14233f', roughness: 0.82, metalness: 0.05 });
-const pineMidMat = new T.MeshStandardMaterial({ color: '#1d3258', roughness: 0.78, metalness: 0.06 });
-const pineSnowMat = new T.MeshStandardMaterial({ color: '#b4c6ea', roughness: 0.65, metalness: 0.08, emissive: '#22335e', emissiveIntensity: 0.18 });
 
-const instTrunk = new T.InstancedMesh(new T.CylinderGeometry(0.10, 0.18, 1.1, 6), pineTrunkMat, treeCount);
-const instTier1 = new T.InstancedMesh(new T.ConeGeometry(1.18, 2.2, 7), pineDarkMat, treeCount);
-const instTier2 = new T.InstancedMesh(new T.ConeGeometry(0.92, 1.9, 7), pineMidMat, treeCount);
-const instTier3 = new T.InstancedMesh(new T.ConeGeometry(0.64, 1.5, 7), pineDarkMat, treeCount);
-const instSnowCap = new T.InstancedMesh(new T.ConeGeometry(0.46, 0.92, 7), pineSnowMat, treeCount);
-
-const dummy = new T.Object3D();
-for (let i = 0; i < treeCount; i++) {
-  const c = forestConfigs[i];
-  const s = c.scale;
-  dummy.rotation.set(0, c.rot, 0);
-  dummy.scale.set(s, s, s);
-
-  dummy.position.set(c.x, c.y + 0.55 * s, c.z);
-  dummy.updateMatrix();
-  instTrunk.setMatrixAt(i, dummy.matrix);
-
-  dummy.position.set(c.x, c.y + 1.85 * s, c.z);
-  dummy.updateMatrix();
-  instTier1.setMatrixAt(i, dummy.matrix);
-
-  dummy.position.set(c.x, c.y + 3.05 * s, c.z);
-  dummy.updateMatrix();
-  instTier2.setMatrixAt(i, dummy.matrix);
-
-  dummy.position.set(c.x, c.y + 4.10 * s, c.z);
-  dummy.updateMatrix();
-  instTier3.setMatrixAt(i, dummy.matrix);
-
-  dummy.position.set(c.x, c.y + 4.48 * s, c.z);
-  dummy.updateMatrix();
-  instSnowCap.setMatrixAt(i, dummy.matrix);
-}
-for (const im of [instTrunk, instTier1, instTier2, instTier3, instSnowCap]) {
-  im.instanceMatrix.needsUpdate = true;
-  scene.add(im);
+function prepareScultaForest(pineScene) {
+  pineScene.updateMatrixWorld(true);
+  const parts = [];
+  pineScene.traverse(node => {
+    if (!node.isMesh) return;
+    const geo = node.geometry.clone();
+    geo.applyMatrix4(node.matrixWorld);
+    const mat = node.material.clone();
+    if (mat.color && (mat.color.r + mat.color.g + mat.color.b) > 1.8) {
+      mat.emissive = new T.Color('#273a6b');
+      mat.emissiveIntensity = 0.22;
+    }
+    parts.push({ geo, mat });
+  });
+  const count = forestConfigs.length;
+  const dummy = new T.Object3D();
+  for (const { geo, mat } of parts) {
+    const im = new T.InstancedMesh(geo, mat, count);
+    for (let i = 0; i < count; i++) {
+      const c = forestConfigs[i];
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(0, c.rot, 0);
+      dummy.scale.set(c.scale, c.scale * (0.92 + (i % 5) * 0.05), c.scale);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    scene.add(im);
+  }
 }
 
-// Cozy Distant Winter Village Cabins with warm glowing windows along the far shore
-const cabinWindowMats = [];
-const cabinLocations = [
-  { x: -16.5, z: -26.5, s: 1.05, rot: 0.45 },
-  { x: -11.2, z: -30.0, s: 0.92, rot: 0.20 },
-  { x: -22.0, z: -22.5, s: 0.88, rot: 0.72 },
-  { x: 14.5, z: -28.0, s: 1.00, rot: -0.35 },
-  { x: 20.5, z: -24.0, s: 0.86, rot: -0.62 },
-  { x: 9.8, z: -33.5, s: 0.90, rot: -0.18 },
+const chaletLocations = [
+  { x: -16.8, z: -22.5, s: 1.08, rot: 0.52 },
+  { x: -9.8, z: -26.8, s: 0.96, rot: 0.18 },
+  { x: -23.5, z: -15.5, s: 0.92, rot: 0.85 },
+  { x: 14.2, z: -24.0, s: 1.04, rot: -0.42 },
+  { x: 21.8, z: -18.0, s: 0.94, rot: -0.78 },
+  { x: 7.4, z: -29.5, s: 0.90, rot: -0.14 },
 ];
-const cabinWallMat = new T.MeshStandardMaterial({ color: '#382738', roughness: 0.85 });
-const cabinRoofMat = new T.MeshStandardMaterial({ color: '#c4d2f0', roughness: 0.62, emissive: '#27355c', emissiveIntensity: 0.22 });
-for (let i = 0; i < cabinLocations.length; i++) {
-  const loc = cabinLocations[i];
-  const cg = new T.Group();
-  cg.position.set(loc.x, -0.02, loc.z);
-  cg.rotation.y = loc.rot;
-  cg.scale.setScalar(loc.s);
-  scene.add(cg);
 
-  const wall = new T.Mesh(new T.BoxGeometry(1.8, 1.25, 1.45), cabinWallMat);
-  wall.position.y = 0.62;
-  cg.add(wall);
+function prepareScultaVillage(chaletScene) {
+  for (let i = 0; i < chaletLocations.length; i++) {
+    const loc = chaletLocations[i];
+    const cabin = chaletScene.clone(true);
+    const yBase = shoreElevation(loc.x, loc.z) - 0.06;
+    cabin.position.set(loc.x, yBase, loc.z);
+    cabin.rotation.y = loc.rot;
+    cabin.scale.setScalar(loc.s);
+    cabin.traverse(node => {
+      if (!node.isMesh) return;
+      node.material = node.material.clone();
+      if (node.material.emissive && (node.material.emissive.r > 0.3 || node.material.name.includes('window') || node.material.name.includes('lamp'))) {
+        node.material.emissive.set('#ffaa48');
+        node.material.emissiveIntensity = 1.85;
+        cabinWindowMats.push({ mat: node.material, phase: i * 1.37 });
+      }
+    });
+    scene.add(cabin);
+  }
+}
 
-  const roof = new T.Mesh(new T.ConeGeometry(1.58, 1.05, 4), cabinRoofMat);
-  roof.position.y = 1.72;
-  roof.rotation.y = Math.PI * 0.25;
-  cg.add(roof);
+const lampLocations = [
+  { x: -14.8, z: -20.2, s: 0.88 },
+  { x: -8.2, z: -24.4, s: 0.84 },
+  { x: -20.6, z: -13.6, s: 0.86 },
+  { x: 12.2, z: -21.6, s: 0.88 },
+  { x: 19.2, z: -16.4, s: 0.85 },
+  { x: 5.8, z: -26.8, s: 0.82 },
+];
 
-  const wMat = new T.MeshStandardMaterial({ color: '#ffe5ad', emissive: '#ffaa4a', emissiveIntensity: 1.85, roughness: 0.2 });
-  cabinWindowMats.push({ mat: wMat, phase: i * 1.37 });
-  for (const wx of [-0.42, 0.42]) {
-    const win = new T.Mesh(new T.PlaneGeometry(0.32, 0.36), wMat);
-    win.position.set(wx, 0.68, 0.735);
-    cg.add(win);
+function prepareScultaLamps(lampScene) {
+  for (let i = 0; i < lampLocations.length; i++) {
+    const loc = lampLocations[i];
+    const lamp = lampScene.clone(true);
+    const yBase = shoreElevation(loc.x, loc.z) - 0.05;
+    lamp.position.set(loc.x, yBase, loc.z);
+    lamp.scale.setScalar(loc.s);
+    lamp.traverse(node => {
+      if (!node.isMesh) return;
+      node.material = node.material.clone();
+      if (node.material.emissive && node.material.emissive.r > 0.3) {
+        node.material.emissive.set('#ffb458');
+        node.material.emissiveIntensity = 2.1;
+        cabinWindowMats.push({ mat: node.material, phase: i * 0.91 + 0.5 });
+      }
+    });
+    scene.add(lamp);
+    const halo = new T.Sprite(new T.SpriteMaterial({
+      color: '#ffcf88',
+      map: glowMap,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      toneMapped: false,
+    }));
+    halo.position.set(loc.x, yBase + 2.68 * loc.s, loc.z);
+    halo.scale.setScalar(1.35 * loc.s);
+    scene.add(halo);
   }
 }
 
@@ -2366,9 +2497,18 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-Promise.all([readModel('santa'), readModel('reindeer')]).then(([santa, reindeer]) => {
+Promise.all([
+  readModel('santa'),
+  readModel('reindeer'),
+  readModel('pine'),
+  readModel('chalet'),
+  readModel('lamp'),
+]).then(([santa, reindeer, pine, chalet, lamp]) => {
   prepareDriver(santa);
   prepareReindeer(reindeer);
+  prepareScultaForest(pine);
+  prepareScultaVillage(chalet);
+  prepareScultaLamps(lamp);
   resize();
   window.preview.ready = true;
   syncAudio();
