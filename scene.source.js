@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
@@ -118,8 +119,9 @@ scene.fog = new T.FogExp2('#0c1126', 0.0082);
 
 const camera = new T.PerspectiveCamera(40, 1, 0.1, 220);
 
-// Post-processing with UnrealBloomPass for cinematic glow
+// Post-processing with Depth of Field (BokehPass) + UnrealBloomPass for cinematic look
 let composer;
+let bokehPass;
 let bloomPass;
 function setupComposer(w, h, pr) {
   const rtOptions = { type: T.HalfFloatType, samples: 4 };
@@ -131,6 +133,12 @@ function setupComposer(w, h, pr) {
   }
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
+  bokehPass = new BokehPass(scene, camera, {
+    focus: 16.0,
+    aperture: 0.00028,
+    maxblur: 0.0068,
+  });
+  composer.addPass(bokehPass);
   bloomPass = new UnrealBloomPass(new T.Vector2(w, h), 0.25, 0.48, 0.86);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
@@ -2668,6 +2676,20 @@ function render(t) {
     return shine * (0.12 + starPulse * 0.12 + 0.04 * Math.sin(t * 3.4 + i));
   }, starTopper.visible);
 
+  // Dynamic cinematic Depth-of-Field auto-focus tracking (sleigh -> hero gift -> Christmas tree)
+  if (bokehPass) {
+    const shipDist = camera.position.distanceTo(ship);
+    const boxDist = camera.position.distanceTo(dropped.g.position);
+    const treeFocusPos = V(center.x, 3.6, center.z);
+    const treeDist = camera.position.distanceTo(treeFocusPos);
+    const toBox = ease(dropTime, 8.3, t);
+    const toTree = ease(burstTime, 25.5, t);
+    const focusDist = lerp(lerp(shipDist, boxDist, toBox), treeDist, toTree);
+    bokehPass.uniforms['focus'].value = Math.max(2.5, focusDist);
+    bokehPass.uniforms['aperture'].value = lerp(0.00032, 0.00022, toTree);
+    bokehPass.uniforms['maxblur'].value = lerp(0.0074, 0.0052, toTree);
+  }
+
   // Subtle dynamic bloom boost on burst & runner arrival
   if (bloomPass) {
     bloomPass.strength = 0.25 + flash * 0.28 + arrival * 0.18;
@@ -2762,6 +2784,7 @@ function resize() {
   composer.setSize(innerWidth, innerHeight);
   if (bloomPass) bloomPass.resolution.set(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
+  if (bokehPass) bokehPass.uniforms['aspect'].value = camera.aspect;
   const px = innerHeight * pr;
   skyStarMat.uniforms.pixels.value = px;
   fwMat.uniforms.pixels.value = px;
