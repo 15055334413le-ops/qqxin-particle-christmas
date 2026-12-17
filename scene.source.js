@@ -296,6 +296,256 @@ const meteors = Array.from({ length: 2 }, (_, idx) => {
   return { mesh: m, mat, period: 11.5 + idx * 5.7, offset: 3.4 + idx * 6.2, startX: idx ? -38 : 34, startY: 32 + idx * 7, startZ: -64 - idx * 14 };
 });
 
+// ============================================================
+// 0.5. LUMINOUS FULL MOON, SNOWY ALPINE MOUNTAINS, PINE FOREST & VILLAGE
+// ============================================================
+const moonGroup = new T.Group();
+moonGroup.position.set(-34, 24, -84);
+scene.add(moonGroup);
+const moonMat = new T.ShaderMaterial({
+  fog: false,
+  vertexShader: `
+    varying vec3 vNorm;
+    varying vec3 vPos;
+    void main() {
+      vNorm = normalize(normalMatrix * normal);
+      vPos = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vNorm;
+    varying vec3 vPos;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
+                 mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
+    }
+    void main() {
+      float n = noise(vPos.xy * 0.55) * 0.65 + noise(vPos.xy * 1.35 + 4.2) * 0.35;
+      float maria = smoothstep(0.32, 0.78, n);
+      vec3 base = mix(vec3(0.76, 0.82, 0.96), vec3(0.98, 0.96, 1.0), maria);
+      float rim = pow(max(0.0, 1.0 - abs(vNorm.z)), 2.2);
+      gl_FragColor = vec4(base + vec3(0.18, 0.22, 0.35) * rim, 1.0);
+    }
+  `,
+});
+const moonDisc = new T.Mesh(new T.SphereGeometry(3.4, 28, 20), moonMat);
+moonGroup.add(moonDisc);
+const moonHaloTex = new T.CanvasTexture((() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+  g.addColorStop(0, 'rgba(225,238,255,0.58)');
+  g.addColorStop(0.28, 'rgba(170,196,255,0.22)');
+  g.addColorStop(0.62, 'rgba(130,152,240,0.06)');
+  g.addColorStop(1, 'rgba(120,140,240,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return c;
+})());
+const moonHalo = new T.Sprite(new T.SpriteMaterial({ map: moonHaloTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+moonHalo.scale.setScalar(26);
+moonGroup.add(moonHalo);
+
+// Procedural 3D Snow-Capped Alpine Mountain Ring (two overlapping ranges for depth)
+function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tintLow, tintHigh) {
+  const segR = 8;
+  const geo = new T.BufferGeometry();
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+  for (let ir = 0; ir <= segR; ir++) {
+    const v = ir / segR;
+    const rad = lerp(innerR, outerR, v);
+    const ridgeProfile = Math.sin(v * Math.PI);
+    for (let ia = 0; ia <= segAngle; ia++) {
+      const u = ia / segAngle;
+      const ang = u * tau;
+      const x = Math.cos(ang) * rad;
+      const z = Math.sin(ang) * rad;
+      // Keep the camera corridor behind z > 16 lower so it never blocks camera views
+      const camClear = 1.0 - 0.65 * smooth(0.15, 0.85, Math.sin(ang));
+      const f1 = Math.abs(Math.sin(ang * 5.0 + seedShift));
+      const f2 = Math.abs(Math.sin(ang * 11.0 - seedShift * 1.7 + v * 2.1));
+      const f3 = 0.5 + 0.5 * Math.sin(ang * 23.0 + seedShift * 3.1 + v * 5.0);
+      const peak = (0.38 * f1 + 0.36 * f2 + 0.26 * f3) * maxHeight * Math.pow(maxZero(ridgeProfile), 0.78) * camClear;
+      const y = -0.35 + peak;
+      verts.push(x, y, z);
+      uvs.push(u, peak / maxHeight);
+    }
+  }
+  function maxZero(val) { return val > 0 ? val : 0; }
+  const stride = segAngle + 1;
+  for (let ir = 0; ir < segR; ir++) {
+    for (let ia = 0; ia < segAngle; ia++) {
+      const a = ir * stride + ia;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mat = new T.ShaderMaterial({
+    uniforms: {
+      tintLow: { value: new T.Color(tintLow) },
+      tintHigh: { value: new T.Color(tintHigh) },
+      fogColor: { value: new T.Color('#0d1228') },
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vWorld;
+      varying float vElev;
+      void main() {
+        vNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        vElev = uv.y;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormal;
+      varying vec3 vWorld;
+      varying float vElev;
+      uniform vec3 tintLow;
+      uniform vec3 tintHigh;
+      uniform vec3 fogColor;
+      void main() {
+        vec3 n = normalize(vNormal);
+        vec3 moonDir = normalize(vec3(-0.42, 0.56, -0.71));
+        vec3 rimDir = normalize(vec3(0.45, 0.42, -0.78));
+        float diff = max(0.0, dot(n, moonDir));
+        float rimLight = pow(max(0.0, dot(n, rimDir)), 2.5);
+        // Snow settles on higher elevations and gentler slopes
+        float snowLine = smoothstep(0.24, 0.62, vElev + n.y * 0.28 + diff * 0.14);
+        vec3 rock = mix(tintLow, tintHigh, diff * 0.65 + vElev * 0.35);
+        vec3 snowCol = mix(vec3(0.42, 0.50, 0.74), vec3(0.84, 0.89, 1.0), diff * 0.75 + 0.25);
+        vec3 col = mix(rock, snowCol, snowLine);
+        // Aurora/moon atmospheric rim along mountain crests
+        col += vec3(0.20, 0.34, 0.52) * rimLight * smoothstep(0.2, 0.85, vElev);
+        // Smooth distance & foot fog blend into the icy horizon
+        float dist = length(vWorld.xz);
+        float footFog = 1.0 - smoothstep(-0.2, 4.8, vWorld.y);
+        float distFog = smoothstep(38.0, 108.0, dist);
+        col = mix(col, fogColor, clamp(footFog * 0.62 + distFog * 0.58, 0.0, 0.88));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const m = new T.Mesh(geo, mat);
+  m.renderOrder = -5;
+  scene.add(m);
+  return m;
+}
+createMountainRange(38, 62, 13.5, 110, 0.8, '#101830', '#24325c');
+createMountainRange(58, 92, 24.0, 128, 2.3, '#0c1228', '#1f2d56');
+
+// Instanced Snowy Winter Pine Forest framing the frozen lake (176 trees, 5 draw calls total)
+const forestConfigs = [];
+for (let i = 0; i < 176; i++) {
+  const ang = (i / 176) * tau + (random() - 0.5) * 0.08;
+  const dist = 16.5 + Math.pow(random(), 0.75) * 26.0;
+  const x = Math.cos(ang) * dist;
+  const z = Math.sin(ang) * dist;
+  // Keep a wide clear corridor around the front/right camera paths so nothing blocks the hero
+  if (z > 6.5 && Math.abs(x) < 13.5) continue;
+  // Keep a clear scenic bay in the center-left foreground for the title & lake view
+  if (z > -2 && z < 14 && x > -15 && x < 14) continue;
+  const scale = 0.72 + random() * 1.15;
+  const yBase = -0.06 + Math.max(0, (dist - 28) * 0.08);
+  forestConfigs.push({ x, y: yBase, z, scale, rot: random() * tau });
+}
+const treeCount = forestConfigs.length;
+const pineTrunkMat = new T.MeshStandardMaterial({ color: '#2b1e28', roughness: 0.9, metalness: 0.02 });
+const pineDarkMat = new T.MeshStandardMaterial({ color: '#14233f', roughness: 0.82, metalness: 0.05 });
+const pineMidMat = new T.MeshStandardMaterial({ color: '#1d3258', roughness: 0.78, metalness: 0.06 });
+const pineSnowMat = new T.MeshStandardMaterial({ color: '#b4c6ea', roughness: 0.65, metalness: 0.08, emissive: '#22335e', emissiveIntensity: 0.18 });
+
+const instTrunk = new T.InstancedMesh(new T.CylinderGeometry(0.10, 0.18, 1.1, 6), pineTrunkMat, treeCount);
+const instTier1 = new T.InstancedMesh(new T.ConeGeometry(1.18, 2.2, 7), pineDarkMat, treeCount);
+const instTier2 = new T.InstancedMesh(new T.ConeGeometry(0.92, 1.9, 7), pineMidMat, treeCount);
+const instTier3 = new T.InstancedMesh(new T.ConeGeometry(0.64, 1.5, 7), pineDarkMat, treeCount);
+const instSnowCap = new T.InstancedMesh(new T.ConeGeometry(0.46, 0.92, 7), pineSnowMat, treeCount);
+
+const dummy = new T.Object3D();
+for (let i = 0; i < treeCount; i++) {
+  const c = forestConfigs[i];
+  const s = c.scale;
+  dummy.rotation.set(0, c.rot, 0);
+  dummy.scale.set(s, s, s);
+
+  dummy.position.set(c.x, c.y + 0.55 * s, c.z);
+  dummy.updateMatrix();
+  instTrunk.setMatrixAt(i, dummy.matrix);
+
+  dummy.position.set(c.x, c.y + 1.85 * s, c.z);
+  dummy.updateMatrix();
+  instTier1.setMatrixAt(i, dummy.matrix);
+
+  dummy.position.set(c.x, c.y + 3.05 * s, c.z);
+  dummy.updateMatrix();
+  instTier2.setMatrixAt(i, dummy.matrix);
+
+  dummy.position.set(c.x, c.y + 4.10 * s, c.z);
+  dummy.updateMatrix();
+  instTier3.setMatrixAt(i, dummy.matrix);
+
+  dummy.position.set(c.x, c.y + 4.48 * s, c.z);
+  dummy.updateMatrix();
+  instSnowCap.setMatrixAt(i, dummy.matrix);
+}
+for (const im of [instTrunk, instTier1, instTier2, instTier3, instSnowCap]) {
+  im.instanceMatrix.needsUpdate = true;
+  scene.add(im);
+}
+
+// Cozy Distant Winter Village Cabins with warm glowing windows along the far shore
+const cabinWindowMats = [];
+const cabinLocations = [
+  { x: -16.5, z: -26.5, s: 1.05, rot: 0.45 },
+  { x: -11.2, z: -30.0, s: 0.92, rot: 0.20 },
+  { x: -22.0, z: -22.5, s: 0.88, rot: 0.72 },
+  { x: 14.5, z: -28.0, s: 1.00, rot: -0.35 },
+  { x: 20.5, z: -24.0, s: 0.86, rot: -0.62 },
+  { x: 9.8, z: -33.5, s: 0.90, rot: -0.18 },
+];
+const cabinWallMat = new T.MeshStandardMaterial({ color: '#382738', roughness: 0.85 });
+const cabinRoofMat = new T.MeshStandardMaterial({ color: '#c4d2f0', roughness: 0.62, emissive: '#27355c', emissiveIntensity: 0.22 });
+for (let i = 0; i < cabinLocations.length; i++) {
+  const loc = cabinLocations[i];
+  const cg = new T.Group();
+  cg.position.set(loc.x, -0.02, loc.z);
+  cg.rotation.y = loc.rot;
+  cg.scale.setScalar(loc.s);
+  scene.add(cg);
+
+  const wall = new T.Mesh(new T.BoxGeometry(1.8, 1.25, 1.45), cabinWallMat);
+  wall.position.y = 0.62;
+  cg.add(wall);
+
+  const roof = new T.Mesh(new T.ConeGeometry(1.58, 1.05, 4), cabinRoofMat);
+  roof.position.y = 1.72;
+  roof.rotation.y = Math.PI * 0.25;
+  cg.add(roof);
+
+  const wMat = new T.MeshStandardMaterial({ color: '#ffe5ad', emissive: '#ffaa4a', emissiveIntensity: 1.85, roughness: 0.2 });
+  cabinWindowMats.push({ mat: wMat, phase: i * 1.37 });
+  for (const wx of [-0.42, 0.42]) {
+    const win = new T.Mesh(new T.PlaneGeometry(0.32, 0.36), wMat);
+    win.position.set(wx, 0.68, 0.735);
+    cg.add(win);
+  }
+}
+
 // Refined Physical Materials Library
 function stdMat(color, metalness = 0.08, roughness = 0.42) {
   return new T.MeshStandardMaterial({ color, metalness, roughness });
@@ -708,9 +958,13 @@ function prepareReindeer(model) {
 }
 
 function animateRiders(t) {
-  driver.rotation.x = 0.038 * Math.sin(t * 4.4) - 0.025;
-  driver.rotation.z = 0.022 * Math.sin(t * 2.2);
-  driver.position.y = 1.11 + 0.018 * Math.sin(t * 4.4 + 0.5);
+  // Expressive Santa motion: lively bob, subtle lean into turns, gentle forward pitch on gift release
+  const dropLean = Math.sin(Math.PI * clamp((t - 6.75) / 0.85)) * 0.16;
+  const bankTilt = Math.sin(Math.PI * smooth(4.18, 8.4, t)) * 0.11;
+  driver.rotation.x = 0.045 * Math.sin(t * 4.4) - 0.02 + dropLean;
+  driver.rotation.z = 0.032 * Math.sin(t * 2.4) - bankTilt;
+  driver.rotation.y = 0.08 * Math.sin(t * 1.7);
+  driver.position.y = 1.11 + 0.022 * Math.sin(t * 4.4 + 0.5);
 
   for (let i = 0; i < lanternLights.length; i++) {
     const flicker = 0.92 + 0.14 * Math.sin(t * 11.3 + i * 2.1) + 0.07 * Math.sin(t * 23.7 + i);
@@ -835,9 +1089,9 @@ const floorMat = new T.ShaderMaterial({
       float distTree = length(p.xz - vec2(0.15, 0.2));
       float baseHalo = exp(-pow((distTree - 2.6) * 0.85, 2.0)) * treeGlow * 0.22;
 
-      vec3 c = vec3(0.028, 0.044, 0.098) + cold * 0.008 + streak * 0.026 * exp(-r * 0.10);
-      c += auroraRefl * 0.85;
-      c += vec3(0.24, 0.25, 0.54) * reflected + vec3(0.36, 0.28, 0.72) * reflection + vec3(0.38, 0.25, 0.14) * goldRefl * 0.55;
+      vec3 c = vec3(0.026, 0.042, 0.095) + cold * 0.008 + streak * 0.026 * exp(-r * 0.10);
+      c += auroraRefl * 0.90;
+      c += vec3(0.24, 0.25, 0.54) * reflected + vec3(0.46, 0.36, 0.84) * reflection + vec3(0.46, 0.32, 0.18) * goldRefl * 0.68;
       c += vec3(0.10, 0.16, 0.34) * ice * fresnel + vec3(0.28, 0.15, 0.11) * shipLight + vec3(0.45, 0.30, 0.62) * pulse;
       c += vec3(0.14, 0.18, 0.42) * underside + vec3(0.28, 0.28, 0.56) * detail;
       c += vec3(0.52, 0.58, 0.90) * baseHalo;
@@ -1278,13 +1532,109 @@ const hoofSparks = particleCloud(Array.from({ length: 1050 }, (_, i) => ({
   kind: random() > 0.5 ? 0.85 : 0.25,
 })));
 
-const wake = particleCloud(Array.from({ length: 340 }, () => ({
-  lag: random() * 1.95,
+const wake = particleCloud(Array.from({ length: 460 }, () => ({
+  lag: random() * 2.35,
   phase: random() * tau,
-  size: 0.03 + random() * 0.13,
-  color: [0, 1, 2, 3, 4][Math.floor(random() * 5)],
-  kind: 0.5,
+  size: 0.035 + random() * 0.15,
+  color: [0, 1, 2, 3, 9][Math.floor(random() * 5)],
+  kind: random() > 0.45 ? 0.85 : 0.35,
 })));
+
+// Dual flowing 3D glowing magic ribbon trails behind sleigh runners
+function createSleighRibbon(side, colorHex) {
+  const segs = 44;
+  const geo = new T.BufferGeometry();
+  const positions = new Float32Array((segs + 1) * 2 * 3);
+  const alphas = new Float32Array((segs + 1) * 2);
+  const indices = [];
+  for (let i = 0; i <= segs; i++) {
+    const fade = Math.pow(1 - i / segs, 1.4) * smooth(0, 0.08, i / segs);
+    alphas[i * 2] = fade;
+    alphas[i * 2 + 1] = fade;
+    if (i < segs) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  geo.setAttribute('position', new T.BufferAttribute(positions, 3));
+  geo.setAttribute('aFade', new T.BufferAttribute(alphas, 1));
+  geo.setIndex(indices);
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+    uniforms: { color: { value: new T.Color(colorHex) }, opacity: { value: 0.55 } },
+    vertexShader: `
+      attribute float aFade;
+      varying float vFade;
+      void main() {
+        vFade = aFade;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying float vFade;
+      uniform vec3 color;
+      uniform float opacity;
+      void main() {
+        gl_FragColor = vec4(color, vFade * opacity);
+      }
+    `,
+  });
+  const m = new T.Mesh(geo, mat);
+  m.frustumCulled = false;
+  scene.add(m);
+  return { mesh: m, geo, positions, segs, side };
+}
+const sleighRibbons = [
+  createSleighRibbon(-1, '#ffd99c'),
+  createSleighRibbon(1, '#b8c8ff'),
+];
+
+// Reindeer frosty breath mist particles during winter night flight
+const breathOffsets = [
+  [0.76, 0.72, 2.95], [-0.76, 0.72, 3.12],
+  [0.46, 0.72, 4.58], [-0.46, 0.72, 4.76],
+];
+const breathMist = particleCloud(Array.from({ length: 160 }, (_, i) => ({
+  deer: i % 4,
+  age: random() * 0.95,
+  phase: random() * tau,
+  size: 0.14 + random() * 0.22,
+  color: 4,
+  kind: 0,
+})));
+
+// Gift drop parabolic stardust comet trail (7.10s -> 10.25s)
+const dropTrail = particleCloud(Array.from({ length: 240 }, (_, i) => ({
+  lag: (i / 240) * 0.78,
+  phase: random() * tau,
+  spread: 0.04 + random() * 0.18,
+  size: 0.045 + Math.pow(1 - i / 240, 1.6) * 0.20,
+  color: i % 3 === 0 ? 9 : (i % 2 ? 1 : 4),
+  kind: i < 70 ? 0.95 : 0.45,
+})));
+
+// Rotating crystalline snowflake magic circle on the frozen lake during gift charge-up
+const iceMagicGroup = group(scene, center.x, 0.018, center.z);
+const iceMagicMat = new T.MeshBasicMaterial({ color: '#d7c2ff', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false });
+const iceMagicGoldMat = new T.MeshBasicMaterial({ color: '#ffe1a8', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false });
+const mRingOuter = mesh(iceMagicGroup, new T.TorusGeometry(1.75, 0.014, 6, 96), iceMagicMat, 0, 0, 0);
+mRingOuter.rotation.x = Math.PI * 0.5;
+const mRingInner = mesh(iceMagicGroup, new T.TorusGeometry(1.18, 0.010, 6, 72), iceMagicGoldMat, 0, 0, 0);
+mRingInner.rotation.x = Math.PI * 0.5;
+for (let k = 0; k < 2; k++) {
+  const tri = mesh(iceMagicGroup, new T.TorusGeometry(1.62, 0.009, 4, 3), k === 0 ? iceMagicMat : iceMagicGoldMat, 0, 0, 0);
+  tri.rotation.x = Math.PI * 0.5;
+  tri.rotation.z = k * Math.PI / 3;
+}
+for (let k = 0; k < 6; k++) {
+  const a = k * tau / 6;
+  const spoke = mesh(iceMagicGroup, new T.BoxGeometry(0.012, 0.004, 3.4), iceMagicMat, 0, 0, 0);
+  spoke.rotation.y = a;
+}
+iceMagicGroup.visible = false;
 
 const boxFlare = new T.Sprite(new T.SpriteMaterial({
   color: '#c6adff',
@@ -1452,6 +1802,11 @@ function render(t) {
       m.mesh.rotation.z = dir * -Math.PI * 0.34;
       m.mat.opacity = Math.sin(u * Math.PI) * 0.85;
     }
+  }
+
+  // Cozy distant cabin windows gentle warm breathing
+  for (const w of cabinWindowMats) {
+    w.mat.emissiveIntensity = 1.65 + 0.35 * Math.sin(t * 1.8 + w.phase);
   }
 
   // Sleigh & 4 reindeer flight
@@ -1645,6 +2000,76 @@ function render(t) {
   ring2.scale.setScalar(0.18 + Math.max(0, dt - 0.14) * 2.9);
   ring2.material.opacity = 0.65 * (1 - smooth(0.14, 1.45, dt));
 
+  // Rotating crystalline snowflake magic circle under the charging gift box
+  const magicFade = ease(landingTime, landingTime + 1.1, t) * (1 - ease(burstTime, burstTime + 1.6, t));
+  iceMagicGroup.visible = magicFade > 0.005;
+  if (iceMagicGroup.visible) {
+    iceMagicGroup.rotation.y = t * 0.42;
+    const pulseScale = 0.88 + 0.28 * ease(opening, burstTime, t) + flash * 0.7;
+    iceMagicGroup.scale.setScalar(pulseScale);
+    iceMagicMat.opacity = magicFade * (0.28 + 0.38 * charge + flash * 0.5);
+    iceMagicGoldMat.opacity = magicFade * (0.22 + 0.45 * charge + flash * 0.5);
+  }
+
+  // Gift drop parabolic comet trail (7.10s -> 10.25s)
+  dropTrail.update((p, out) => {
+    const sampleT = t - p.lag;
+    if (sampleT < dropTime || sampleT > landingTime) { out.set(0, 0, 0); return 0; }
+    const u = clamp((sampleT - dropTime) / (landingTime - dropTime));
+    out.copy(origin).lerp(center, u);
+    out.y = lerp(origin.y, 0.35, Math.pow(u, 1.63));
+    const swirl = p.phase + sampleT * 7.5;
+    const r = p.spread * (0.4 + p.lag * 2.4);
+    out.x += Math.cos(swirl) * r;
+    out.z += Math.sin(swirl) * r;
+    out.y += Math.sin(swirl * 1.3) * r * 0.5;
+    return (1 - p.lag / 0.78) * 0.92 * ease(dropTime, dropTime + 0.12, sampleT);
+  }, t >= dropTime && t < landingTime + 0.82);
+
+  // Dual flowing 3D glowing ribbon trails behind sleigh runners
+  const ribbonVis = t > 0.15 && t < arcEnd + 2.2;
+  for (const rib of sleighRibbons) {
+    rib.mesh.visible = ribbonVis;
+    if (!ribbonVis) continue;
+    const { positions, segs, side, geo } = rib;
+    for (let i = 0; i <= segs; i++) {
+      const sampleT = Math.max(0, t - (i / segs) * 2.05);
+      const pos = flightPosition(Math.min(arcEnd, sampleT));
+      const yaw = flightYaw(Math.min(arcEnd - 0.02, Math.max(0.02, sampleT)));
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const localX = side * 0.74, localZ = -1.42;
+      const wx = pos.x + localX * cosY + localZ * sinY;
+      const wz = pos.z - localX * sinY + localZ * cosY;
+      const wy = pos.y + 0.14 + Math.sin(sampleT * 3) * 0.08;
+      const halfW = 0.055 * (1 - (i / segs) * 0.65);
+      const idx = i * 6;
+      positions[idx] = wx;
+      positions[idx + 1] = wy + halfW;
+      positions[idx + 2] = wz;
+      positions[idx + 3] = wx;
+      positions[idx + 4] = wy - halfW;
+      positions[idx + 5] = wz;
+    }
+    geo.attributes.position.needsUpdate = true;
+    rib.mesh.material.uniforms.opacity.value = 0.52 * (1 - ease(arcEnd, arcEnd + 2.1, t));
+  }
+
+  // Reindeer frosty winter breath mist
+  breathMist.update((p, out) => {
+    const born = t - p.age;
+    if (born <= 0.1 || born >= arcEnd) { out.set(0, 0, 0); return 0; }
+    const [bx, by, bz] = breathOffsets[p.deer];
+    const yaw = flightYaw(born);
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const lx = bx + Math.sin(p.phase) * p.age * 0.32;
+    const lz = bz - p.age * 0.85;
+    out.copy(flightPosition(born));
+    out.x += lx * cosY + lz * sinY;
+    out.z += -lx * sinY + lz * cosY;
+    out.y += by + p.age * 0.35 + Math.sin(born * 8.6 + p.deer) * 0.09;
+    return 0.24 * Math.sin((p.age / 0.95) * Math.PI) * (1 - ease(arcEnd - 0.5, arcEnd, born));
+  }, t < arcEnd + 0.95);
+
   dust.update((p, out) => {
     const time = Math.max(0, dt);
     out.set(center.x + Math.cos(p.a) * p.vel * time, Math.max(0.05, p.lift * time - time * time * 2.6), center.z + Math.sin(p.a) * p.vel * time);
@@ -1790,7 +2215,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   const px = innerHeight * pr;
   skyStarMat.uniforms.pixels.value = px;
-  for (const c of [tree, needles, branchHalo, fragments, snow, dust, wake, hoofSparks, lightRunner, touchStars, glimmer]) {
+  for (const c of [tree, needles, branchHalo, fragments, snow, dust, wake, hoofSparks, breathMist, dropTrail, lightRunner, touchStars, glimmer]) {
     c.mat.uniforms.pixels.value = px;
   }
   render(currentTime());
