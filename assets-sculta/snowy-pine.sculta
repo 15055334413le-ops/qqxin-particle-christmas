@@ -1,49 +1,52 @@
-# Sculpted Layered Nordic Snowy Spruce — Sculta-Pipe (Z-up, meters)
-# Star-scalloped multi-tier drooping boughs + matching contoured snow caps
+# Refined Natural Nordic Snowy Spruce — Sculta-Pipe (Z-up, meters)
+# Organic 8-tier irregular drooping boughs with soft frosted snow tips (no harsh zebra stripes)
 
-def star_ring(n, r_out, r_in, rot_deg=0) = [
+def organic_ring(n, r_out, r_in, rot_deg=0, seed=1) = [
   (
-    (r_out * (1 - (i % 2)) + r_in * (i % 2)) * cos(2 * pi * i / (2 * n) + rot_deg * pi / 180),
-    (r_out * (1 - (i % 2)) + r_in * (i % 2)) * sin(2 * pi * i / (2 * n) + rot_deg * pi / 180)
+    ((r_out * (0.86 + 0.24 * rand(i, seed))) * (1 - (i % 2)) + (r_in * (0.90 + 0.18 * rand(i, seed + 7))) * (i % 2))
+      * cos(2 * pi * i / (2 * n) + rot_deg * pi / 180),
+    ((r_out * (0.86 + 0.24 * rand(i, seed))) * (1 - (i % 2)) + (r_in * (0.90 + 0.18 * rand(i, seed + 7))) * (i % 2))
+      * sin(2 * pi * i / (2 * n) + rot_deg * pi / 180)
   )
   for i in range(2 * n)
 ]
 
-# Tapered wooden trunk with gentle root flare
+# Tapered bark trunk with natural root flare
 trunk = loft([
-  (0.00, star_ring(6, 0.24, 0.19, 0)),
-  (0.28, star_ring(6, 0.17, 0.15, 5)),
-  (1.25, star_ring(6, 0.13, 0.12, 10)),
-  (3.60, star_ring(6, 0.05, 0.05, 15)),
+  (0.00, organic_ring(6, 0.22, 0.18, 0, 1)),
+  (0.25, organic_ring(6, 0.15, 0.14, 6, 2)),
+  (1.20, organic_ring(6, 0.11, 0.10, 12, 3)),
+  (4.20, organic_ring(6, 0.04, 0.04, 18, 4)),
 ], segs=24)
-  | mat("spruce_trunk", color=(0.20, 0.14, 0.16), roughness=0.90)
+  | mat("spruce_trunk", color=(0.18, 0.13, 0.15), roughness=0.92)
 
-# 6 sculpted star-scalloped drooping bough tiers
-def bough_tier(z0, h, r0, r1, branches, twist) = loft([
-  (z0 - 0.10, star_ring(branches, r0 * 1.04, r0 * 0.56, twist)),
-  (z0 + h * 0.16, star_ring(branches, r0 * 0.96, r0 * 0.60, twist + 4)),
-  (z0 + h * 0.56, star_ring(branches, r0 * 0.62, r0 * 0.42, twist + 10)),
-  (z0 + h, star_ring(branches, r1, r1 * 0.72, twist + 16)),
-], segs=24)
-
-def snow_layer(z0, h, r0, r1, branches, twist) = loft([
-  (z0 + h * 0.16, star_ring(branches, r0 * 1.04, r0 * 0.62, twist + 2)),
-  (z0 + h * 0.36, star_ring(branches, r0 * 0.90, r0 * 0.60, twist + 5)),
-  (z0 + h * 0.68, star_ring(branches, r0 * 0.62, r0 * 0.44, twist + 10)),
-  (z0 + h * 1.06, star_ring(branches, r1 * 1.02, r1 * 0.78, twist + 16)),
+def bough_tier(z0, h, r0, r1, branches, twist, seed) = loft([
+  (z0 - 0.14, organic_ring(branches, r0 * 1.06, r0 * 0.58, twist, seed)),
+  (z0 + h * 0.18, organic_ring(branches, r0 * 0.94, r0 * 0.62, twist + 5, seed)),
+  (z0 + h * 0.58, organic_ring(branches, r0 * 0.60, r0 * 0.44, twist + 12, seed)),
+  (z0 + h, organic_ring(branches, r1, r1 * 0.76, twist + 18, seed)),
 ], segs=24)
 
-bough_1 = bough_tier(0.85, 1.22, 1.24, 0.38, 9, 0) | mat("pine_deep", color=(0.09, 0.17, 0.30), roughness=0.82)
-bough_2 = bough_tier(1.65, 1.15, 1.06, 0.32, 8, 22) | mat("pine_mid", color=(0.11, 0.21, 0.36), roughness=0.80)
-bough_3 = bough_tier(2.42, 1.06, 0.88, 0.26, 8, 45) | mat("pine_deep", color=(0.09, 0.17, 0.30), roughness=0.82)
-bough_4 = bough_tier(3.14, 0.96, 0.69, 0.20, 7, 15) | mat("pine_mid", color=(0.11, 0.21, 0.36), roughness=0.80)
-bough_5 = bough_tier(3.78, 0.86, 0.50, 0.14, 6, 38) | mat("pine_deep", color=(0.09, 0.17, 0.30), roughness=0.82)
-bough_6 = bough_tier(4.32, 0.78, 0.31, 0.03, 5, 12) | mat("pine_tip", color=(0.13, 0.24, 0.40), roughness=0.78)
+# Delicate frosted snow dusting perched gently on upper bough tips (muted moonlit silver-blue, not glaring white)
+def frost_cap(z0, h, r0, r1, branches, twist, seed) = loft([
+  (z0 + h * 0.46, organic_ring(branches, r0 * 0.72, r0 * 0.42, twist + 9, seed)),
+  (z0 + h * 0.74, organic_ring(branches, r0 * 0.48, r0 * 0.30, twist + 14, seed)),
+  (z0 + h * 1.04, organic_ring(branches, r1 * 0.96, r1 * 0.74, twist + 18, seed)),
+], segs=24)
 
-# Matching sculpted snow layers draped across every bough tier
-snow_1 = snow_layer(0.92, 1.18, 1.14, 0.34, 9, 0) | mat("pine_snow_1", color=(0.76, 0.84, 0.98), roughness=0.60)
-snow_2 = snow_layer(1.72, 1.10, 0.98, 0.28, 8, 22) | mat("pine_snow_2", color=(0.78, 0.86, 0.99), roughness=0.58)
-snow_3 = snow_layer(2.49, 1.02, 0.81, 0.22, 8, 45) | mat("pine_snow_3", color=(0.80, 0.88, 1.0), roughness=0.56)
-snow_4 = snow_layer(3.21, 0.92, 0.63, 0.17, 7, 15) | mat("pine_snow_4", color=(0.82, 0.90, 1.0), roughness=0.55)
-snow_5 = snow_layer(3.85, 0.82, 0.45, 0.11, 6, 38) | mat("pine_snow_5", color=(0.85, 0.92, 1.0), roughness=0.54)
-snow_6 = snow_layer(4.39, 0.75, 0.27, 0.025, 5, 12) | mat("pine_snow_6", color=(0.88, 0.94, 1.0), roughness=0.52)
+# 8 organic overlapping pine bough tiers in rich midnight-pine to frosted-slate gradients
+b1 = bough_tier(0.75, 1.15, 1.32, 0.48, 11, 0, 11)   | mat("pine_1", color=(0.075, 0.145, 0.255), roughness=0.84)
+b2 = bough_tier(1.38, 1.10, 1.16, 0.42, 10, 19, 12)  | mat("pine_2", color=(0.090, 0.175, 0.295), roughness=0.82)
+b3 = bough_tier(1.98, 1.04, 1.00, 0.36, 10, 37, 13)  | mat("pine_3", color=(0.082, 0.160, 0.275), roughness=0.84)
+b4 = bough_tier(2.56, 0.98, 0.84, 0.30, 9, 14, 14)   | mat("pine_4", color=(0.105, 0.195, 0.325), roughness=0.82)
+b5 = bough_tier(3.10, 0.90, 0.68, 0.24, 8, 33, 15)   | mat("pine_5", color=(0.095, 0.180, 0.305), roughness=0.82)
+b6 = bough_tier(3.60, 0.84, 0.52, 0.18, 7, 11, 16)   | mat("pine_6", color=(0.115, 0.215, 0.350), roughness=0.80)
+b7 = bough_tier(4.06, 0.76, 0.37, 0.11, 6, 28, 17)   | mat("pine_7", color=(0.125, 0.230, 0.370), roughness=0.78)
+b8 = bough_tier(4.46, 0.72, 0.22, 0.025, 5, 8, 18)   | mat("pine_8", color=(0.140, 0.250, 0.400), roughness=0.76)
+
+# Subtle moonlit snow dustings (softer tone & thinner coverage so trees look lush & natural)
+s2 = frost_cap(1.42, 1.06, 1.12, 0.38, 10, 19, 12)   | mat("frost_low", color=(0.48, 0.59, 0.80), roughness=0.68)
+s4 = frost_cap(2.60, 0.94, 0.80, 0.26, 9, 14, 14)    | mat("frost_mid", color=(0.54, 0.65, 0.85), roughness=0.65)
+s6 = frost_cap(3.64, 0.80, 0.50, 0.16, 7, 11, 16)    | mat("frost_hi", color=(0.60, 0.71, 0.90), roughness=0.62)
+s7 = frost_cap(4.10, 0.72, 0.35, 0.10, 6, 28, 17)    | mat("frost_top1", color=(0.66, 0.76, 0.94), roughness=0.60)
+s8 = frost_cap(4.50, 0.70, 0.21, 0.02, 5, 8, 18)     | mat("frost_top2", color=(0.74, 0.83, 0.97), roughness=0.58)

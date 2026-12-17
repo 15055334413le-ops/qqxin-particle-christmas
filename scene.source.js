@@ -521,7 +521,7 @@ function createSnowyShoreline() {
 createSnowyShoreline();
 
 function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tintLow, tintHigh) {
-  const segR = 22;
+  const segR = 26;
   const geo = new T.BufferGeometry();
   const verts = [], uvs = [], indices = [];
   for (let ir = 0; ir <= segR; ir++) {
@@ -533,13 +533,14 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
       const ang = u * tau;
       const x = Math.cos(ang) * rad;
       const z = Math.sin(ang) * rad;
-      const camClear = 1.0 - 0.68 * smooth(0.12, 0.86, Math.sin(ang));
-      const nx = x * 0.042 + seedShift;
-      const nz = z * 0.042 - seedShift * 0.7;
-      const macro = ridgedFbm(nx, nz, 4);
-      const detail = valueNoise2(x * 0.13 + seedShift * 2.1, z * 0.13) * 0.22;
-      const peak = (macro * 0.92 + detail) * maxHeight * Math.pow(Math.max(0, ridgeProfile), 0.72) * camClear;
-      const y = -0.45 + peak;
+      const camClear = 1.0 - 0.70 * smooth(0.12, 0.86, Math.sin(ang));
+      const nx = x * 0.036 + seedShift;
+      const nz = z * 0.036 - seedShift * 0.7;
+      const macro = ridgedFbm(nx, nz, 5);
+      const mid = ridgedFbm(x * 0.095 - seedShift, z * 0.095 + seedShift, 3) * 0.28;
+      const detail = valueNoise2(x * 0.18 + seedShift * 2.1, z * 0.18) * 0.14;
+      const peak = (macro * 0.86 + mid + detail) * maxHeight * Math.pow(Math.max(0, ridgeProfile), 0.76) * camClear;
+      const y = -0.50 + peak;
       verts.push(x, y, z);
       uvs.push(u, clamp(peak / maxHeight));
     }
@@ -616,8 +617,39 @@ function createMountainRange(innerR, outerR, maxHeight, segAngle, seedShift, tin
   scene.add(m);
   return m;
 }
-createMountainRange(36, 62, 16.5, 200, 1.4, '#0f162e', '#263664');
-createMountainRange(56, 94, 28.0, 220, 4.7, '#0b1126', '#1e2c54');
+createMountainRange(34, 52, 10.5, 240, 0.6, '#0f1832', '#223460');
+createMountainRange(46, 70, 19.5, 280, 2.5, '#0d152d', '#243564');
+createMountainRange(66, 102, 30.0, 320, 5.4, '#0a1024', '#1d2b54');
+
+// Soft aerial-perspective winter mist veil hugging the mountain foothills
+const mistMat = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: T.DoubleSide,
+  blending: T.AdditiveBlending,
+  uniforms: { time: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float time;
+    void main() {
+      float wave = 0.5 + 0.5 * sin(vUv.x * 28.0 + time * 0.18) * cos(vUv.x * 13.0 - time * 0.11);
+      float vFade = smoothstep(0.0, 0.28, vUv.y) * pow(max(0.0, 1.0 - vUv.y), 2.1);
+      vec3 col = mix(vec3(0.20, 0.28, 0.52), vec3(0.32, 0.44, 0.68), wave);
+      gl_FragColor = vec4(col, vFade * (0.11 + 0.08 * wave));
+    }
+  `,
+});
+const mistRing = new T.Mesh(new T.CylinderGeometry(42, 42, 9.5, 72, 1, true), mistMat);
+mistRing.position.y = 3.6;
+mistRing.renderOrder = -4;
+scene.add(mistRing);
 
 // Sculta-sculpted Snowy Pine Forest, Nordic Winter Chalets & Cast-Iron Street Lamps
 const cabinWindowMats = [];
@@ -643,9 +675,9 @@ function prepareScultaForest(pineScene) {
     const geo = node.geometry.clone();
     geo.applyMatrix4(node.matrixWorld);
     const mat = node.material.clone();
-    if (mat.color && (mat.color.r + mat.color.g + mat.color.b) > 1.8) {
-      mat.emissive = new T.Color('#273a6b');
-      mat.emissiveIntensity = 0.22;
+    if (mat.color && (mat.color.r + mat.color.g + mat.color.b) > 1.45) {
+      mat.emissive = new T.Color('#1a2a4e');
+      mat.emissiveIntensity = 0.12;
     }
     parts.push({ geo, mat });
   });
@@ -657,7 +689,9 @@ function prepareScultaForest(pineScene) {
       const c = forestConfigs[i];
       dummy.position.set(c.x, c.y, c.z);
       dummy.rotation.set(0, c.rot, 0);
-      dummy.scale.set(c.scale, c.scale * (0.92 + (i % 5) * 0.05), c.scale);
+      const sx = c.scale * (0.88 + ((i * 7) % 5) * 0.06);
+      const sy = c.scale * (0.86 + ((i * 3) % 7) * 0.06);
+      dummy.scale.set(sx, sy, sx);
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
     }
@@ -693,6 +727,19 @@ function prepareScultaVillage(chaletScene) {
       }
     });
     scene.add(cabin);
+    // Warm cozy ambient glow spilled from chalet windows onto the winter night
+    const winHalo = new T.Sprite(new T.SpriteMaterial({
+      color: '#ffbc6b',
+      map: glowMap,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      toneMapped: false,
+    }));
+    winHalo.position.set(loc.x, yBase + 1.2 * loc.s, loc.z + 0.9 * loc.s);
+    winHalo.scale.setScalar(2.8 * loc.s);
+    scene.add(winHalo);
   }
 }
 
@@ -2359,6 +2406,7 @@ function cameraShot(t, gift, ship) {
 function render(t) {
   sampleAudioBeat(t);
   skyDomeMat.uniforms.time.value = t;
+  mistMat.uniforms.time.value = t;
   auroraMatA.uniforms.time.value = t;
   auroraMatB.uniforms.time.value = t;
   auroraMatA.uniforms.beat.value = beatEnergy;
