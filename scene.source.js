@@ -13,10 +13,16 @@ const title = document.querySelector('.title');
 const sky = document.querySelector('.sky');
 const play = document.querySelector('#play');
 const lights = document.querySelector('#lights');
+const fireworkBtn = document.querySelector('#firework');
 const aurora = document.querySelector('.aurora');
 const atmosphere = document.querySelector('.atmosphere');
 const blessingLines = [...document.querySelectorAll('.blessing span')];
 const music = document.querySelector('#music');
+const giftModal = document.querySelector('#gift-modal');
+const giftBadge = document.querySelector('#gift-badge');
+const giftTitle = document.querySelector('#gift-title');
+const giftBody = document.querySelector('#gift-body');
+const giftClose = document.querySelector('#gift-close');
 
 const audio = new Audio('./winter-score.mp3');
 audio.preload = 'metadata';
@@ -24,6 +30,50 @@ const ambient = new Audio('./winter-ambient.ogg');
 ambient.preload = 'metadata';
 ambient.loop = true;
 ambient.volume = 0.84;
+
+// Web Audio API real-time beat / melody analyser
+let audioCtx, audioAnalyser, audioFreqData;
+let beatEnergy = 0, melodyEnergy = 0;
+function initAudioAnalyser() {
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return;
+  }
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    audioCtx = new Ctx();
+    audioAnalyser = audioCtx.createAnalyser();
+    audioAnalyser.fftSize = 256;
+    audioAnalyser.smoothingTimeConstant = 0.82;
+    audioFreqData = new Uint8Array(audioAnalyser.frequencyBinCount);
+    const srcScore = audioCtx.createMediaElementSource(audio);
+    const srcAmbient = audioCtx.createMediaElementSource(ambient);
+    srcScore.connect(audioAnalyser);
+    srcAmbient.connect(audioAnalyser);
+    audioAnalyser.connect(audioCtx.destination);
+  } catch {
+    audioCtx = undefined;
+    audioAnalyser = undefined;
+  }
+}
+function sampleAudioBeat(t) {
+  let targetBeat = 0.08 + 0.06 * Math.sin(t * 2.1);
+  let targetMelody = 0.10 + 0.06 * Math.cos(t * 1.6);
+  const playing = soundEnabled && !paused && (!audio.paused || !ambient.paused);
+  if (playing && audioAnalyser && audioFreqData) {
+    audioAnalyser.getByteFrequencyData(audioFreqData);
+    let bassSum = 0, midSum = 0;
+    for (let i = 1; i <= 10; i++) bassSum += audioFreqData[i];
+    for (let i = 12; i <= 44; i++) midSum += audioFreqData[i];
+    const bass = clamp((bassSum / (10 * 255) - 0.14) * 2.2);
+    const mid = clamp((midSum / (33 * 255) - 0.10) * 2.4);
+    targetBeat = bass;
+    targetMelody = mid;
+  }
+  beatEnergy = lerp(beatEnergy, targetBeat, 0.18);
+  melodyEnergy = lerp(melodyEnergy, targetMelody, 0.16);
+}
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const duration = 31;
@@ -178,6 +228,7 @@ function createAuroraRibbon(radius, yBase, height, seedOffset, colorA, colorB) {
     uniforms: {
       time: { value: 0 },
       seed: { value: seedOffset },
+      beat: { value: 0 },
       colorA: { value: new T.Color(colorA) },
       colorB: { value: new T.Color(colorB) },
     },
@@ -198,6 +249,7 @@ function createAuroraRibbon(radius, yBase, height, seedOffset, colorA, colorB) {
       varying vec2 vUv;
       uniform float time;
       uniform float seed;
+      uniform float beat;
       uniform vec3 colorA;
       uniform vec3 colorB;
       void main() {
@@ -206,8 +258,9 @@ function createAuroraRibbon(radius, yBase, height, seedOffset, colorA, colorB) {
         float streak = pow(curtain, 2.2) * 0.65 + pow(curtain2, 3.0) * 0.35;
         float edgeX = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
         float edgeY = smoothstep(0.0, 0.18, vUv.y) * pow(max(0.0, 1.0 - vUv.y), 1.55);
-        float alpha = edgeX * edgeY * (0.22 + 0.42 * streak);
+        float alpha = edgeX * edgeY * (0.22 + 0.42 * streak) * (1.0 + beat * 0.62);
         vec3 col = mix(colorA, colorB, smoothstep(0.06, 0.68, vUv.y) + 0.18 * sin(vUv.x * 9.0 + time * 0.3));
+        col *= 1.0 + beat * 0.35;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -1259,6 +1312,7 @@ const treeUniforms = {
   growth: { value: 0 },
   runner: { value: 0 },
   lamp: { value: 0 },
+  beat: { value: 0 },
   viewerAngle: { value: 0 },
   mouth: { value: V(0, 0, 0) },
   center: { value: center },
@@ -1515,7 +1569,16 @@ const ornaments = Array.from({ length: 124 }, (_, i) => {
   return { g, a: b.angle + 0.18 + (random() - 0.5) * 0.16, r, y: 0.78 + b.y * (treeHeight - 0.85), yNorm: b.y, phase: random() * tau, type };
 });
 
-// 7 Luxury Gift Boxes nestled cleanly around the outer base of the finished tree
+// 7 Interactive Luxury Gift Boxes nestled cleanly around the outer base of the finished tree
+const giftNotes = [
+  { title: '第一份惊喜 · 冬日星光', body: '这一整片极光与雪夜，都是专门为你点亮的。愿 QQ 馨在每一个寒冷的夜晚，都能被温柔与星光紧紧包围。' },
+  { title: '第二份惊喜 · 好运常伴', body: '愿你接下来走过的每一段路都洒满阳光，所有小小的期待都能悄悄发芽，所有努力都有甜甜的回响。' },
+  { title: '第三份惊喜 · 岁岁平安', body: '天冷的时候记得多穿一点，照顾好自己。愿你三餐四季都顺心，平安喜乐，永远保持心里那份明亮。' },
+  { title: '第四份惊喜 · 浪漫时刻', body: '圣诞老人跨越雪山送来这棵树，而我想把整个冬天最温柔的一份心意，藏在这盒悄悄打开的星尘里送给你。' },
+  { title: '第五份惊喜 · 自由闪耀', body: '不必追赶谁的脚步，你本身就足够耀眼。愿你永远自在、勇敢、明媚，去奔赴所有让你心动的人和风景。' },
+  { title: '第六份惊喜 · 温暖相伴', body: '不管窗外有没有下雪，只要抬头看看这片夜空，希望你都能想起：有人一直真心盼着你开心。' },
+  { title: '第七份惊喜 · 专属约定', body: '圣诞快乐，QQ 馨！愿今年、明年、以后的每一个冬天，都有新的美好与惊喜，准时来到你身边。' },
+];
 const baseGiftSpecs = [
   { ang: 0.32, dist: 3.18, size: 0.66, mat: purple, rib: goldSatin, rot: 0.4 },
   { ang: 1.15, dist: 3.10, size: 0.52, mat: ruby, rib: goldSatin, rot: 1.1 },
@@ -1526,13 +1589,335 @@ const baseGiftSpecs = [
   { ang: 5.52, dist: 2.88, size: 0.46, mat: royalBlue, rib: goldSatin, rot: 0.2 },
 ];
 const baseGiftsGroup = group(scene, center.x, -0.04, center.z);
+const baseGiftHitTargets = [];
 const baseGifts = baseGiftSpecs.map((spec, idx) => {
-  const p = parcel(baseGiftsGroup, spec.size, spec.mat, spec.rib, idx % 2 === 0).g;
+  const built = parcel(baseGiftsGroup, spec.size, spec.mat, spec.rib, idx % 2 === 0);
+  const p = built.g;
   p.position.set(Math.cos(spec.ang) * spec.dist, 0, Math.sin(spec.ang) * spec.dist);
   p.rotation.y = spec.rot;
   p.visible = false;
-  return { g: p, delay: idx * 0.14 };
+  // Invisible slightly generous hit sphere for easy clicking
+  const hit = new T.Mesh(
+    new T.SphereGeometry(spec.size * 0.92, 8, 8),
+    new T.MeshBasicMaterial({ visible: false })
+  );
+  hit.position.y = spec.size * 0.48;
+  hit.userData.giftIndex = idx;
+  p.add(hit);
+  baseGiftHitTargets.push(hit);
+  return {
+    g: p,
+    lid: built.lid,
+    size: spec.size,
+    baseY: 0,
+    delay: idx * 0.14,
+    opened: false,
+    openProgress: 0,
+    note: giftNotes[idx],
+    index: idx,
+  };
 });
+let hoveredGiftIndex = -1;
+
+// ============================================================
+// 5.5. SKY WISH LANTERNS (CLICK SKY TO RELEASE) & 3D STARDUST FIREWORKS
+// ============================================================
+const lanternPool = [];
+const lanternPaperMat = new T.MeshStandardMaterial({
+  color: '#ffdf9e',
+  emissive: '#ff9638',
+  emissiveIntensity: 1.55,
+  roughness: 0.48,
+  transparent: true,
+  opacity: 0.92,
+  side: T.DoubleSide,
+});
+const lanternRimMat = new T.MeshStandardMaterial({ color: '#472a1d', roughness: 0.8 });
+const lanternCoreMat = new T.MeshBasicMaterial({ color: '#fff5d6' });
+const lanternGeo = new T.CylinderGeometry(0.24, 0.16, 0.48, 12, 1, true);
+const lanternRimGeo = new T.TorusGeometry(0.16, 0.012, 6, 16);
+const lanternFlameGeo = new T.SphereGeometry(0.055, 8, 8);
+
+for (let i = 0; i < 12; i++) {
+  const lg = new T.Group();
+  lg.visible = false;
+  const body = new T.Mesh(lanternGeo, lanternPaperMat);
+  body.position.y = 0.24;
+  lg.add(body);
+  const rim = new T.Mesh(lanternRimGeo, lanternRimMat);
+  rim.rotation.x = Math.PI * 0.5;
+  lg.add(rim);
+  const flame = new T.Mesh(lanternFlameGeo, lanternCoreMat);
+  flame.position.y = 0.08;
+  lg.add(flame);
+  const halo = new T.Sprite(new T.SpriteMaterial({
+    color: '#ffbe6b',
+    map: glowMap,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+  }));
+  halo.position.y = 0.20;
+  halo.scale.setScalar(1.35);
+  lg.add(halo);
+  scene.add(lg);
+  lanternPool.push({
+    g: lg,
+    halo,
+    active: false,
+    born: 0,
+    origin: V(0, 0, 0),
+    driftX: 0,
+    driftZ: 0,
+    riseSpeed: 0.72,
+    phase: random() * tau,
+  });
+}
+let lanternCursor = 0;
+function spawnWishLantern(at, nowSec) {
+  const item = lanternPool[lanternCursor % lanternPool.length];
+  lanternCursor++;
+  item.active = true;
+  item.born = nowSec;
+  item.origin.copy(at);
+  item.origin.y = Math.max(0.9, item.origin.y);
+  item.driftX = (random() - 0.5) * 0.42;
+  item.driftZ = -0.32 - random() * 0.35;
+  item.riseSpeed = 0.68 + random() * 0.32;
+  item.phase = random() * tau;
+  item.g.position.copy(item.origin);
+  item.g.scale.setScalar(0.01);
+  item.g.visible = true;
+}
+
+// Background Multi-Shape 3D Stardust Fireworks (Chrysanthemum, Dual Ring & Romantic Heart!)
+const FW_SLOTS = 4;
+const FW_PER_BURST = 168;
+const fwTotal = FW_SLOTS * FW_PER_BURST;
+const fwPositions = new Float32Array(fwTotal * 3);
+const fwColors = new Float32Array(fwTotal * 3);
+const fwSizes = new Float32Array(fwTotal);
+const fwAlphas = new Float32Array(fwTotal);
+const fwKinds = new Float32Array(fwTotal);
+const fwGeo = new T.BufferGeometry();
+fwGeo.setAttribute('position', new T.BufferAttribute(fwPositions, 3));
+fwGeo.setAttribute('tint', new T.BufferAttribute(fwColors, 3));
+fwGeo.setAttribute('size', new T.BufferAttribute(fwSizes, 1));
+fwGeo.setAttribute('alpha', new T.BufferAttribute(fwAlphas, 1));
+fwGeo.setAttribute('kind', new T.BufferAttribute(fwKinds, 1));
+const fwMat = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  uniforms: { pixels: { value: 1 } },
+  vertexShader: particleVertex,
+  fragmentShader: particleFragment,
+});
+const fwPoints = new T.Points(fwGeo, fwMat);
+fwPoints.frustumCulled = false;
+scene.add(fwPoints);
+
+const fwFlashLight = new T.PointLight('#ffdca8', 0, 48, 1.5);
+scene.add(fwFlashLight);
+
+const fwPaletteSets = [
+  [new T.Color('#ffe09e'), new T.Color('#fff7e6'), new T.Color('#9ec4ff')], // Champagne Gold & Ice Blue
+  [new T.Color('#e0b3ff'), new T.Color('#ffcfdf'), new T.Color('#ffe4a8')], // Lilac & Rose Gold
+  [new T.Color('#ff9ec4'), new T.Color('#ffd0e3'), new T.Color('#fff2fa')], // Romantic Heart Pink
+  [new T.Color('#8ce6ff'), new T.Color('#d2baff'), new T.Color('#ffffff')], // Aurora Cyan & Star White
+];
+
+const fwBursts = Array.from({ length: FW_SLOTS }, (_, slot) => ({
+  slot,
+  active: false,
+  born: -99,
+  launchOrigin: V(0, 0, -22),
+  apex: V(0, 12, -22),
+  ascendDur: 0.85,
+  lifeDur: 3.1,
+  particles: Array.from({ length: FW_PER_BURST }, () => ({ vx: 0, vy: 0, vz: 0, drag: 1.5, phase: random() * tau })),
+}));
+let fwCursor = 0;
+let nextAutoFirework = 28.0;
+let manualFireworkCount = 0;
+
+function launchFirework(nowSec, forcedHeart = false) {
+  const b = fwBursts[fwCursor % FW_SLOTS];
+  fwCursor++;
+  const shape = forcedHeart ? 'heart' : (fwCursor % 3 === 0 ? 'heart' : fwCursor % 2 === 0 ? 'ring' : 'sphere');
+  const pal = shape === 'heart' ? fwPaletteSets[2] : fwPaletteSets[fwCursor % fwPaletteSets.length];
+  const side = fwCursor % 2 === 0 ? 1 : -1;
+  const x = side * (3.5 + random() * 9.5) + (random() - 0.5) * 3.0;
+  const z = -16.5 - random() * 11.5;
+  const y = 9.5 + random() * 4.8;
+  b.active = true;
+  b.born = nowSec;
+  b.launchOrigin.set(x * 0.85, 0.2, z);
+  b.apex.set(x, y, z);
+  b.ascendDur = 0.72 + random() * 0.24;
+  b.lifeDur = 3.0 + random() * 0.5;
+  b.tint = pal[0];
+
+  const baseIdx = b.slot * FW_PER_BURST;
+  for (let i = 0; i < FW_PER_BURST; i++) {
+    const p = b.particles[i];
+    const col = pal[i % pal.length];
+    col.toArray(fwColors, (baseIdx + i) * 3);
+    fwKinds[baseIdx + i] = i % 3 === 0 ? 1.0 : 0.55;
+    fwSizes[baseIdx + i] = i === 0 ? 0.34 : 0.11 + random() * 0.14;
+    p.phase = random() * tau;
+
+    if (shape === 'heart') {
+      // 3D parametric heart shell facing the viewer
+      const u = (i / FW_PER_BURST) * tau;
+      const hx = 16 * Math.pow(Math.sin(u), 3) / 16;
+      const hy = (13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)) / 16;
+      const speed = 3.9 + (random() - 0.5) * 0.65;
+      p.vx = hx * speed;
+      p.vy = hy * speed + 0.5;
+      p.vz = (random() - 0.5) * 1.1;
+      p.drag = 1.65;
+    } else if (shape === 'ring') {
+      const ang = (i / FW_PER_BURST) * tau;
+      const layer = i % 2 === 0 ? 4.8 : 2.9;
+      const tilt = 0.45;
+      p.vx = Math.cos(ang) * layer + (random() - 0.5) * 0.4;
+      p.vy = Math.sin(ang) * layer * Math.cos(tilt) + (random() - 0.5) * 0.4;
+      p.vz = Math.sin(ang) * layer * Math.sin(tilt) + (random() - 0.5) * 0.4;
+      p.drag = 1.55;
+    } else {
+      const u = random() * 2 - 1;
+      const theta = random() * tau;
+      const rad = Math.sqrt(Math.max(0, 1 - u * u));
+      const speed = 2.4 + Math.pow(random(), 0.45) * 3.8;
+      p.vx = Math.cos(theta) * rad * speed;
+      p.vy = u * speed;
+      p.vz = Math.sin(theta) * rad * speed;
+      p.drag = 1.45 + random() * 0.4;
+    }
+  }
+  fwGeo.attributes.tint.needsUpdate = true;
+  fwGeo.attributes.size.needsUpdate = true;
+  fwGeo.attributes.kind.needsUpdate = true;
+}
+
+function updateFireworks(t) {
+  // Auto-launch celebratory fireworks in the night sky once the tree is revealed
+  if (t >= 27.9 && !manual && !reduced.matches && t >= nextAutoFirework) {
+    launchFirework(t, false);
+    nextAutoFirework = t + 3.8 + random() * 2.2;
+  }
+  let anyActive = false;
+  let flashMax = 0;
+  let flashPos = null;
+  let flashCol = null;
+
+  for (const b of fwBursts) {
+    const baseIdx = b.slot * FW_PER_BURST;
+    const age = t - b.born;
+    if (!b.active || age < 0 || age > b.ascendDur + b.lifeDur) {
+      b.active = false;
+      for (let i = 0; i < FW_PER_BURST; i++) fwAlphas[baseIdx + i] = 0;
+      continue;
+    }
+    anyActive = true;
+    if (age < b.ascendDur) {
+      // Ascending rocket trail
+      const u = age / b.ascendDur;
+      const easeU = 1 - Math.pow(1 - u, 2.2);
+      for (let i = 0; i < FW_PER_BURST; i++) {
+        if (i < 16) {
+          const lagU = Math.max(0, easeU - i * 0.016);
+          const rx = lerp(b.launchOrigin.x, b.apex.x, lagU);
+          const ry = lerp(b.launchOrigin.y, b.apex.y, lagU);
+          const rz = lerp(b.launchOrigin.z, b.apex.z, lagU);
+          fwPositions[(baseIdx + i) * 3] = rx;
+          fwPositions[(baseIdx + i) * 3 + 1] = ry;
+          fwPositions[(baseIdx + i) * 3 + 2] = rz;
+          fwAlphas[baseIdx + i] = (1 - i / 16) * 0.92;
+        } else {
+          fwAlphas[baseIdx + i] = 0;
+        }
+      }
+    } else {
+      const ba = age - b.ascendDur;
+      const norm = ba / b.lifeDur;
+      const flash = Math.exp(-ba * 7.0);
+      if (flash > flashMax) {
+        flashMax = flash;
+        flashPos = b.apex;
+        flashCol = b.tint;
+      }
+      for (let i = 0; i < FW_PER_BURST; i++) {
+        const p = b.particles[i];
+        const move = (1 - Math.exp(-ba * p.drag)) / p.drag;
+        const px = b.apex.x + p.vx * move;
+        const py = b.apex.y + p.vy * move - ba * ba * 0.62;
+        const pz = b.apex.z + p.vz * move;
+        fwPositions[(baseIdx + i) * 3] = px;
+        fwPositions[(baseIdx + i) * 3 + 1] = py;
+        fwPositions[(baseIdx + i) * 3 + 2] = pz;
+        const twinkle = 0.65 + 0.35 * Math.sin(t * 14 + p.phase);
+        fwAlphas[baseIdx + i] = (1 - smooth(0.32, 1.0, norm)) * twinkle * 1.1;
+      }
+    }
+  }
+  fwPoints.visible = anyActive;
+  if (anyActive) {
+    fwGeo.attributes.position.needsUpdate = true;
+    fwGeo.attributes.alpha.needsUpdate = true;
+  }
+  if (flashPos && flashMax > 0.02) {
+    fwFlashLight.position.copy(flashPos);
+    fwFlashLight.color.copy(flashCol);
+    fwFlashLight.intensity = flashMax * 28;
+  } else {
+    fwFlashLight.intensity = 0;
+  }
+}
+
+function updateLanterns(t) {
+  for (const l of lanternPool) {
+    if (!l.active) continue;
+    const age = t - l.born;
+    if (age < 0 || age > 28) {
+      l.active = false;
+      l.g.visible = false;
+      continue;
+    }
+    const pop = ease(0, 0.7, age);
+    const fadeOut = 1 - ease(22, 28, age);
+    const sway = Math.sin(t * 1.4 + l.phase) * 0.14;
+    l.g.position.set(
+      l.origin.x + l.driftX * age + Math.sin(t * 0.8 + l.phase) * 0.45,
+      l.origin.y + l.riseSpeed * age,
+      l.origin.z + l.driftZ * age + Math.cos(t * 0.65 + l.phase) * 0.32
+    );
+    l.g.rotation.set(sway * 0.5, t * 0.25 + l.phase, sway);
+    l.g.scale.setScalar(pop * fadeOut);
+    l.halo.material.opacity = (0.48 + 0.18 * Math.sin(t * 6.5 + l.phase)) * pop * fadeOut;
+  }
+}
+
+function openGiftCard(gift) {
+  gift.opened = true;
+  giftBadge.textContent = `第 ${gift.index + 1} / ${baseGifts.length} 份惊喜`;
+  giftTitle.textContent = gift.note.title;
+  giftBody.textContent = gift.note.body;
+  giftModal.classList.add('open');
+  const wp = V(0, 0, 0);
+  gift.g.getWorldPosition(wp);
+  wp.y += gift.size * 0.85;
+  sparkle = { at: wp, time: currentTime() };
+}
+function closeGiftCard() {
+  giftModal.classList.remove('open');
+}
+giftClose.onclick = closeGiftCard;
+giftModal.addEventListener('click', e => { if (e.target === giftModal) closeGiftCard(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && giftModal.classList.contains('open')) closeGiftCard(); });
 
 // ============================================================
 // 6. 3D FACETED CRYSTAL TREE-TOPPER STAR + ARMILLARY GOLD RINGS
@@ -1915,9 +2300,12 @@ function cameraShot(t, gift, ship) {
 // 8. MAIN RENDER CHOREOGRAPHY
 // ============================================================
 function render(t) {
+  sampleAudioBeat(t);
   skyDomeMat.uniforms.time.value = t;
   auroraMatA.uniforms.time.value = t;
   auroraMatB.uniforms.time.value = t;
+  auroraMatA.uniforms.beat.value = beatEnergy;
+  auroraMatB.uniforms.beat.value = melodyEnergy;
   skyStarMat.uniforms.time.value = t;
 
   // Shooting stars animation
@@ -2068,7 +2456,7 @@ function render(t) {
     }
   }
 
-  // Base gift boxes blooming around the tree foot
+  // Base gift boxes blooming around the tree foot + interactive unboxing lid animation
   const baseGiftBase = 25.4;
   baseGiftsGroup.rotation.y = -(viewerAngle * 0.35);
   for (const bg of baseGifts) {
@@ -2076,21 +2464,29 @@ function render(t) {
     const pop = u > 0 ? easeOutBack(u) : 0;
     bg.g.visible = pop > 0.005;
     if (bg.g.visible) {
-      bg.g.scale.setScalar(pop);
+      const hovered = hoveredGiftIndex === bg.index && elapsed >= duration;
+      bg.openProgress = lerp(bg.openProgress, bg.opened ? 1 : 0, 0.11);
+      const liftHover = hovered ? 0.09 + 0.03 * Math.sin(t * 5.0) : 0;
+      bg.g.position.y = lerp(bg.g.position.y, liftHover, 0.18);
+      bg.g.scale.setScalar(pop * (hovered ? 1.08 : 1.0));
+      const op = bg.openProgress;
+      bg.lid.position.set(-0.22 * bg.size * op, bg.size * (0.88 + 0.52 * op), 0.16 * bg.size * op);
+      bg.lid.rotation.set(-0.82 * op, 0.25 * op, 0.42 * op);
     }
   }
 
-  // Particle tree uniforms & runner wave
+  // Particle tree uniforms & runner wave + real-time audio beat reactivity
   const growth = ease(burstTime + 0.6, branchSpreadEnd, t);
   const lampTime = t - lightReplay + 26.12;
   const runnerProgress = ease(26.12, 28.76, lampTime);
   const runnerEnvelope = ease(26.12, 26.40, lampTime) * (1 - ease(28.61, 28.97, lampTime));
-  floorMat.uniforms.lampGlow.value = runnerEnvelope * (0.12 + 0.25 * runnerProgress) + flash * 0.82;
+  floorMat.uniforms.lampGlow.value = runnerEnvelope * (0.12 + 0.25 * runnerProgress) + flash * 0.82 + beatEnergy * 0.26 * growth;
 
   treeUniforms.clock.value = t;
   treeUniforms.growth.value = growth;
   treeUniforms.runner.value = runnerProgress;
   treeUniforms.lamp.value = runnerEnvelope;
+  treeUniforms.beat.value = beatEnergy;
   treeUniforms.viewerAngle.value = viewerAngle;
   treeUniforms.mouth.value.copy(mouth);
 
@@ -2246,9 +2642,9 @@ function render(t) {
   starTopper.visible = shine > 0.001;
   const twinkle = reduced.matches ? 0.45 : Math.pow(0.5 + 0.5 * Math.sin(t * 3.5), 2.4) * (0.72 + 0.28 * Math.sin(t * 1.15));
   const arrival = ease(28.43, 28.76, lampTime) * (1 - ease(28.76, 29.55, lampTime));
-  const starPulse = 0.28 + 0.72 * twinkle + arrival * 1.15;
+  const starPulse = 0.28 + 0.72 * twinkle + arrival * 1.15 + beatEnergy * 0.55;
 
-  starTopper.scale.setScalar(starPop);
+  starTopper.scale.setScalar(starPop * (1 + beatEnergy * 0.06));
   starOuter.rotation.y = t * 0.48 + viewerAngle * 0.6;
   starInner.rotation.y = -t * 0.62 + viewerAngle * 0.4;
   starRingA.rotation.y = t * 0.72;
@@ -2261,6 +2657,9 @@ function render(t) {
   starFlare.visible = starTopper.visible;
   starFlare.scale.setScalar(shine * (0.88 + 0.55 * starPulse));
   starFlare.material.opacity = 0.16 + 0.28 * starPulse;
+
+  updateFireworks(t);
+  updateLanterns(t);
 
   glimmer.update((p, out, i) => {
     const a = i * tau / 18 + t * 0.45;
@@ -2309,7 +2708,17 @@ renderer.domElement.addEventListener('pointerdown', event => {
   renderer.domElement.setPointerCapture(event.pointerId);
 });
 renderer.domElement.addEventListener('pointermove', event => {
-  if (!drag) return;
+  if (!drag) {
+    // Hover detection on base gift boxes after reveal
+    if (elapsed >= duration && !manual && !reduced.matches) {
+      const ray = new T.Raycaster();
+      ray.setFromCamera({ x: event.clientX / innerWidth * 2 - 1, y: 1 - event.clientY / innerHeight * 2 }, camera);
+      const hits = ray.intersectObjects(baseGiftHitTargets, false);
+      hoveredGiftIndex = hits.length ? hits[0].object.userData.giftIndex : -1;
+      renderer.domElement.style.cursor = hoveredGiftIndex >= 0 ? 'pointer' : '';
+    }
+    return;
+  }
   drag.moved ||= Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6;
   if (!drag.moved) return;
   const dx = (event.clientX - drag.x) * 0.0068;
@@ -2324,9 +2733,21 @@ renderer.domElement.addEventListener('pointerup', event => {
   if (!drag || drag.moved || elapsed < duration) return;
   const ray = new T.Raycaster();
   ray.setFromCamera({ x: event.clientX / innerWidth * 2 - 1, y: 1 - event.clientY / innerHeight * 2 }, camera);
+  // 1. Check if clicking one of the 7 base gift boxes
+  const giftHits = ray.intersectObjects(baseGiftHitTargets, false);
+  if (giftHits.length) {
+    const idx = giftHits[0].object.userData.giftIndex;
+    if (baseGifts[idx]) openGiftCard(baseGifts[idx]);
+    return;
+  }
+  // 2. Otherwise release a glowing wish lantern + stardust burst in the night sky
   const plane = new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(V(0, 0, 0)), center);
   const at = ray.ray.intersectPlane(plane, V(0, 0, 0));
-  if (at) sparkle = { at, time: currentTime() };
+  if (at) {
+    const nowSec = currentTime();
+    sparkle = { at, time: nowSec };
+    spawnWishLantern(at, nowSec);
+  }
 });
 for (const ev of ['lostpointercapture', 'pointerup', 'pointercancel']) {
   renderer.domElement.addEventListener(ev, () => { drag = undefined; });
@@ -2343,6 +2764,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   const px = innerHeight * pr;
   skyStarMat.uniforms.pixels.value = px;
+  fwMat.uniforms.pixels.value = px;
   for (const c of [tree, needles, branchHalo, fragments, snow, dust, wake, hoofSparks, breathMist, dropTrail, lightRunner, touchStars, glimmer]) {
     c.mat.uniforms.pixels.value = px;
   }
@@ -2352,6 +2774,7 @@ function resize() {
 function sync() {
   play.textContent = elapsed >= duration ? '重播' : paused ? '继续' : '暂停';
   lights.hidden = elapsed < duration || reduced.matches;
+  fireworkBtn.hidden = elapsed < duration || reduced.matches;
   stage.classList.toggle('finished', elapsed >= duration);
 }
 
@@ -2365,9 +2788,14 @@ play.onclick = () => {
     targetPitch = 0;
     idleStart = 0;
     lightReplay = 26.12;
+    nextAutoFirework = 28.0;
     sparkle = undefined;
     ambientActive = false;
     ambient.currentTime = 0;
+    closeGiftCard();
+    for (const bg of baseGifts) { bg.opened = false; bg.openProgress = 0; }
+    for (const l of lanternPool) { l.active = false; l.g.visible = false; }
+    for (const b of fwBursts) { b.active = false; }
   } else {
     paused = !paused;
   }
@@ -2382,6 +2810,12 @@ function currentTime() {
 lights.onclick = () => {
   if (!idleStart) idleStart = performance.now();
   lightReplay = currentTime();
+};
+
+fireworkBtn.onclick = () => {
+  if (!idleStart) idleStart = performance.now();
+  manualFireworkCount++;
+  launchFirework(currentTime(), manualFireworkCount % 2 === 0);
 };
 
 renderer.domElement.tabIndex = 0;
@@ -2410,6 +2844,7 @@ function syncAudio() {
   const other = useAmbient ? audio : ambient;
   other.pause();
   if (!useAmbient && Math.abs(audio.currentTime - time) > 0.12) audio.currentTime = time;
+  initAudioAnalyser();
   track.play().then(() => {
     if (!soundEnabled || paused) { track.pause(); return; }
     awaitingGesture = false;

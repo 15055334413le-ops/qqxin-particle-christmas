@@ -41,6 +41,16 @@ button{border:0;border-radius:24px;color:inherit;background:transparent;min-heig
 button:hover,button:focus-visible{background:#cbb5f22e;outline:1px solid #d5c0ff88}
 button[hidden]{display:none}
 .error{position:absolute;inset:auto 16px 110px;text-align:center;font:15px system-ui}
+.gift-modal{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:rgba(7,9,24,.46);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity 360ms ease;z-index:20}
+.gift-modal.open{opacity:1;pointer-events:auto}
+.gift-card{position:relative;width:min(420px,90vw);padding:32px 30px 26px;border-radius:22px;border:1px solid #f4d8a466;background:linear-gradient(155deg,rgba(28,24,62,.92),rgba(15,17,42,.94));box-shadow:0 24px 70px rgba(3,4,18,.78),0 0 42px rgba(210,176,255,.22),inset 0 1px 0 rgba(255,244,220,.25);text-align:center;transform:translateY(16px) scale(.96);transition:transform 420ms cubic-bezier(.22,1,.36,1)}
+.gift-modal.open .gift-card{transform:translateY(0) scale(1)}
+.gift-badge{display:inline-block;padding:4px 12px;border-radius:99px;border:1px solid #f3d29655;background:#f3d2961a;color:#ffe6ba;font:12px/1.4 system-ui,-apple-system,sans-serif;letter-spacing:.14em}
+.gift-title{margin:16px 0 12px;font-weight:400;font-size:22px;letter-spacing:.08em;color:#fff4e4;text-shadow:0 0 18px #f5cb8966}
+.gift-body{margin:0;color:#efe3ff;font-family:"Songti SC","Noto Serif CJK SC","Microsoft YaHei",serif;font-size:16px;line-height:1.95;letter-spacing:.06em}
+.gift-sign{margin:18px 0 20px;font-size:13px;letter-spacing:.14em;color:#d6c0f5bb}
+.gift-close{border:1px solid #f2d29b66;border-radius:99px;padding:0 22px;min-height:36px;background:linear-gradient(180deg,#f5d69f28,#caa9f522);color:#fff2de;font:13px system-ui;letter-spacing:.1em}
+.gift-close:hover{background:#f5d69f44}
 @media(max-width:660px){.title{left:5%;right:5%;top:9%;text-align:center}h1{font-size:clamp(45px,13vw,76px)}.rule::before{left:calc(50% - 2px)}.rule{margin:12px auto;background:linear-gradient(90deg,transparent,#cbb5f2,transparent)}}
 @media(prefers-reduced-motion:reduce){.title{transition:none}}
 </style>
@@ -49,8 +59,17 @@ button[hidden]{display:none}
 <div class="aurora" aria-hidden="true"></div>
 <div class="atmosphere" aria-hidden="true"></div>
 <div class="shade" aria-hidden="true"></div>
-<div class="title"><h1>To.QQ馨</h1><span class="rule"></span><p class="blessing"><span>圣诞是冬的来信，而你是我的惊喜。</span><span>愿你喜欢的事都有回应，想见的人都能见到。</span><span>这个冬天，愿你每天都能遇见一点喜欢的事。</span></p><p class="hint">拖动可旋转视角 · 点击夜空绽放星尘</p></div>
-<div class="dock"><button id="play" type="button">暂停</button><button id="lights" type="button" hidden>重放灯光</button><button id="music" type="button" aria-pressed="true">关闭声音</button></div>
+<div class="title"><h1>To.QQ馨</h1><span class="rule"></span><p class="blessing"><span>圣诞是冬的来信，而你是我的惊喜。</span><span>愿你喜欢的事都有回应，想见的人都能见到。</span><span>这个冬天，愿你每天都能遇见一点喜欢的事。</span></p><p class="hint">拖动旋转视角 · 点击树底礼盒拆惊喜 · 点击夜空放星愿灯</p></div>
+<div class="dock"><button id="play" type="button">暂停</button><button id="lights" type="button" hidden>重放灯光</button><button id="firework" type="button" hidden>放烟花</button><button id="music" type="button" aria-pressed="true">关闭声音</button></div>
+<div id="gift-modal" class="gift-modal" role="dialog" aria-modal="true" aria-labelledby="gift-title">
+  <div class="gift-card">
+    <span id="gift-badge" class="gift-badge">第 1 / 7 份惊喜</span>
+    <h2 id="gift-title" class="gift-title">给 QQ 馨的小纸条</h2>
+    <p id="gift-body" class="gift-body"></p>
+    <p class="gift-sign">✦ 圣诞快乐 · 岁岁常欢愉 ✦</p>
+    <button id="gift-close" class="gift-close" type="button">收好心意</button>
+  </div>
+</div>
 <p class="error" hidden>此浏览器无法加载 3D 场景。可以观看完整动画视频。</p>
 </main>
 <script src="./models.js" defer></script>

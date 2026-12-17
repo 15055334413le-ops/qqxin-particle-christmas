@@ -16,6 +16,7 @@ uniform float clock;
 uniform float growth;
 uniform float runner;
 uniform float lamp;
+uniform float beat;
 uniform float viewerAngle;
 uniform vec3 mouth;
 uniform vec3 center;
@@ -32,10 +33,10 @@ vec4 treePoint(out float pulseBoost, out float starTwinkle){
   float waveB=.5+.5*sin(phase*3.1-clock*1.4+y*9.);
   float twinkle=pow(max(0.,waveA),2.6)*(.65+.35*waveB);
   starTwinkle=twinkle;
-  float settle=.52+.42*twinkle;
+  float settle=.52+.42*twinkle+beat*(.26+.34*garland);
   float band=(y-runner)/.058;
   float runnerHit=exp(-band*band);
-  float brightness=(1.55*garland+.45)*lamp*runnerHit;
+  float brightness=(1.55*garland+.45)*lamp*runnerHit+beat*.28*garland;
   pulseBoost=brightness;
 
   // Subtle organic wind sway for settled tree
@@ -131,7 +132,7 @@ void main(){
     a=value.w;
     vSparkle=starTwinkle+pulseBoost*.7;
     vRot=branch.y+clock*.25;
-    sizeScale=1.+min(pulseBoost*.42,.65)+starTwinkle*.16*step(.5,kind);
+    sizeScale=1.+min(pulseBoost*.42,.65)+starTwinkle*.16*step(.5,kind)+beat*.22*step(.4,kind);
     #ifdef FOLIAGE
       a=.68*ease(BURST+.95+branch.x*.65,FULL,clock);
       sizeScale=1.;
