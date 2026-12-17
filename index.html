@@ -18,25 +18,27 @@ body{font-family:Georgia,"Songti SC","SimSun",serif}
 .atmosphere::before{background:radial-gradient(ellipse at 50% 68%,#aaa4ff79,transparent 42%);opacity:var(--blast,0)}
 .atmosphere::after{background:radial-gradient(ellipse 29% 48% at 67% 49%,#ac99f62d,transparent);opacity:var(--stage-glow,0)}
 .shade{pointer-events:none;background:radial-gradient(ellipse at 57% 38%,transparent 45%,#05081999 100%)}
-.title{position:absolute;left:8%;top:38%;pointer-events:none;opacity:0;transition:opacity 650ms}
-.title.visible{opacity:1}
-.blessing{margin:20px 0 0;color:#f1e2fb;font-family:"Songti SC","Noto Serif CJK SC","Microsoft YaHei",serif;font-size:clamp(13px,1.36vw,19px);line-height:1.85;letter-spacing:.07em;text-shadow:0 2px 15px #120e39,0 1px 4px #14142d}
+.title{position:absolute;left:7.5%;top:36%;pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity 900ms cubic-bezier(.22,1,.36,1),transform 900ms cubic-bezier(.22,1,.36,1)}
+.title.visible{opacity:1;transform:translateY(0)}
+.blessing{margin:22px 0 0;color:#f4e8ff;font-family:"Songti SC","Noto Serif CJK SC","Microsoft YaHei",serif;font-size:clamp(13.5px,1.38vw,19.5px);line-height:1.92;letter-spacing:.08em;text-shadow:0 2px 18px #0c0828,0 1px 5px #141230}
 .blessing span{display:block;opacity:0;transform:translateY(7px);}
-@media(max-width:660px){.blessing{margin-top:9px;line-height:1.68;letter-spacing:.025em}.dock button{padding-inline:9px}}
-@media(prefers-reduced-motion:reduce){.blessing span{transition:none!important}}
+.hint{margin:16px 0 0;font:12px/1.5 system-ui,-apple-system,sans-serif;letter-spacing:.12em;color:#d6c8f599;opacity:0;transition:opacity 900ms ease 1.4s}
+.finished .hint{opacity:1}
+@media(max-width:660px){.blessing{margin-top:9px;line-height:1.68;letter-spacing:.025em}.dock button{padding-inline:9px}.hint{margin-top:8px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.blessing span,.hint{transition:none!important}}
 .finished canvas{cursor:grab;touch-action:none}
 .finished canvas:active{cursor:grabbing}
-.title h1{background-image:linear-gradient(112deg,#c6bae9 2%,#f8ecff 24%,#b8cbf5 34%,#696797 40%,#c3c9ff 43%,#fffafd 46%,#edf3ff 48%,#b4a1ef 51%,#7a78a4 56%,#e6d7fb 64%,#c6bae9 98%);background-size:310% 100%;background-position:var(--letter-light,96%) 50%;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 16px #bda4e766)}
+.title h1{background-image:linear-gradient(112deg,#e2d7ff 2%,#fff5e4 22%,#cce0ff 34%,#b6aee8 40%,#dce0ff 43%,#ffffff 46%,#f2f6ff 48%,#d2c0ff 51%,#b6aee8 56%,#f9ead9 64%,#e2d7ff 98%);background-size:310% 100%;background-position:var(--letter-light,96%) 50%;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 22px #c8aef588)}
 @media(prefers-reduced-motion:reduce){.title h1{background-position:50% 50%}}
 
 .finished .dock{padding-inline:12px}
 .rule{position:relative}
-.rule::before{content:"";position:absolute;width:5px;height:5px;left:0;top:-2px;background:#e8d7ff;transform:rotate(45deg);box-shadow:0 0 13px #bda4e7}
-h1{font-weight:400;font-size:clamp(46px,8.5vw,132px);letter-spacing:-.07em;margin:0;text-shadow:0 2px 40px #bda4e7ad}
-.rule{display:block;width:96px;height:1px;margin-top:25px;background:linear-gradient(90deg,#cbb5f2,transparent)}
-.dock{position:absolute;display:flex;align-items:center;gap:4px;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px;border:1px solid #cfbeff49;border-radius:32px;background:#171d3aba;backdrop-filter:blur(18px);box-shadow:0 12px 40px #05071f80}
-button{border:0;border-radius:24px;color:inherit;background:transparent;min-height:42px;min-width:48px;padding:0 14px;font:13px system-ui;white-space:nowrap;cursor:pointer}
-button:hover,button:focus-visible{background:#bda4e732;outline:1px solid #bda4e7}
+.rule::before{content:"";position:absolute;width:6px;height:6px;left:0;top:-2.5px;background:#ffe7c2;transform:rotate(45deg);box-shadow:0 0 14px #f5ce8e,0 0 24px #c7aef5}
+h1{font-weight:400;font-size:clamp(46px,8.5vw,132px);letter-spacing:-.06em;margin:0;text-shadow:0 2px 40px #bda4e7ad}
+.rule{display:block;width:116px;height:1px;margin-top:24px;background:linear-gradient(90deg,#f2d29b,#cbb5f2 45%,transparent)}
+.dock{position:absolute;display:flex;align-items:center;gap:4px;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px 7px;border:1px solid #dfd0ff44;border-radius:32px;background:linear-gradient(180deg,#1a2042cc,#111632d6);backdrop-filter:blur(20px);box-shadow:0 14px 44px #04061a99,inset 0 1px 0 #ffffff1a}
+button{border:0;border-radius:24px;color:inherit;background:transparent;min-height:40px;min-width:48px;padding:0 14px;font:13px system-ui;white-space:nowrap;cursor:pointer;transition:background 200ms ease}
+button:hover,button:focus-visible{background:#cbb5f22e;outline:1px solid #d5c0ff88}
 .timeline{appearance:none;width:clamp(68px,17vw,170px);height:6px;border:0;border-radius:99px;--played:0%;background:linear-gradient(90deg,#d7c3ff var(--played),#d3bdff32 var(--played));margin:0 8px;cursor:pointer}
 .timeline:disabled{cursor:default}
 .timeline::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:#f5eaff;box-shadow:0 0 10px #cbb6f4}
@@ -52,7 +54,7 @@ button[hidden]{display:none}
 <div class="aurora" aria-hidden="true"></div>
 <div class="atmosphere" aria-hidden="true"></div>
 <div class="shade" aria-hidden="true"></div>
-<div class="title"><h1>To.QQ馨</h1><span class="rule"></span><p class="blessing"><span>圣诞是冬的来信，而你是我的惊喜。</span><span>愿你喜欢的事都有回应，想见的人都能见到。</span><span>这个冬天，愿你每天都能遇见一点喜欢的事。</span></p></div>
+<div class="title"><h1>To.QQ馨</h1><span class="rule"></span><p class="blessing"><span>圣诞是冬的来信，而你是我的惊喜。</span><span>愿你喜欢的事都有回应，想见的人都能见到。</span><span>这个冬天，愿你每天都能遇见一点喜欢的事。</span></p><p class="hint">拖动可旋转视角 · 点击夜空绽放星尘</p></div>
 <div class="dock"><button id="play" type="button">暂停</button><input id="timeline" class="timeline" type="range" min="0" max="31" step="0.05" value="0" aria-label="动画进度" disabled><button id="lights" type="button" hidden>重放灯光</button><button id="music" type="button" aria-pressed="true">关闭声音</button></div>
 <p class="error" hidden>此浏览器无法加载 3D 场景。可以观看完整动画视频。</p>
 </main>
