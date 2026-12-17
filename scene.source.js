@@ -1628,6 +1628,55 @@ const baseGifts = baseGiftSpecs.map((spec, idx) => {
 let hoveredGiftIndex = -1;
 
 // ============================================================
+// 5.4. CHIBI Q-VERSION QQ-XIN FIGURE (SCULTA 3D + BLINK & CLICK EASTER EGG)
+// ============================================================
+const qqxinGroup = group(scene, center.x - 3.35, -0.04, center.z + 2.15);
+qqxinGroup.rotation.y = 0.36;
+qqxinGroup.visible = false;
+const qqxinLight = new T.PointLight('#fff0e8', 0, 4.2, 1.9);
+qqxinLight.position.set(center.x - 3.0, 1.8, center.z + 3.4);
+scene.add(qqxinLight);
+const qqxinHitMesh = new T.Mesh(
+  new T.CapsuleGeometry(0.45, 0.95, 6, 10),
+  new T.MeshBasicMaterial({ visible: false })
+);
+qqxinHitMesh.position.y = 0.95;
+qqxinGroup.add(qqxinHitMesh);
+let qqxinEyes = [];
+let qqxinJumpTime = -99;
+let qqxinHovered = false;
+
+function prepareQQxin(model) {
+  const bounds = new T.Box3().setFromObject(model);
+  const scale = 1.85 / Math.max(0.1, bounds.max.y - bounds.min.y);
+  model.scale.setScalar(scale);
+  model.position.y = -bounds.min.y * scale;
+  qqxinEyes = [];
+  model.traverse(node => {
+    if (!node.isMesh) return;
+    const name = (node.name + ' ' + (node.material?.name || '')).toLowerCase();
+    if (name.includes('eye')) {
+      qqxinEyes.push(node);
+    }
+    if (node.material && name.includes('hair')) {
+      node.material = node.material.clone();
+      node.material.roughness = 0.26;
+      node.material.metalness = 0.14;
+    } else if (node.material && name.includes('skirt')) {
+      node.material = node.material.clone();
+      node.material.color.set('#b89b8a');
+    } else if (node.material && name.includes('boot_cream')) {
+      node.material = node.material.clone();
+      node.material.color.set('#a8826b');
+    } else if (node.material && name.includes('skin')) {
+      node.material = node.material.clone();
+      node.material.color.set('#fbd8cc');
+    }
+  });
+  qqxinGroup.add(model);
+}
+
+// ============================================================
 // 5.5. SKY WISH LANTERNS (CLICK SKY TO RELEASE) & 3D STARDUST FIREWORKS
 // ============================================================
 const lanternPool = [];
@@ -2483,6 +2532,39 @@ function render(t) {
     }
   }
 
+  // QQxin Chibi figure pop-in, lively beat sway, natural blinking & happy click spin-jump!
+  const qPopU = clamp((t - 26.25) / 1.15);
+  const qPop = qPopU > 0 ? easeOutBack(qPopU) : 0;
+  qqxinGroup.visible = qPop > 0.005;
+  if (qqxinGroup.visible) {
+    const jumpAge = t - qqxinJumpTime;
+    const jumping = jumpAge >= 0 && jumpAge < 0.95;
+    const jumpArc = jumping ? Math.sin((jumpAge / 0.95) * Math.PI) * 0.58 : 0;
+    const jumpSpin = jumping ? ease(0, 0.95, jumpAge) * tau : 0;
+    const sway = reduced.matches ? 0 : Math.sin(t * 2.1) * 0.045 * (1 + beatEnergy * 0.7);
+    const bob = reduced.matches ? 0 : Math.abs(Math.sin(t * 2.1)) * 0.032 + beatEnergy * 0.04;
+    const hoverBoost = qqxinHovered && elapsed >= duration ? 1.06 : 1.0;
+    qqxinGroup.scale.setScalar(qPop * hoverBoost);
+    qqxinGroup.position.set(
+      center.x - 3.35 * Math.cos(viewerAngle * 0.35) + 2.15 * Math.sin(viewerAngle * 0.35),
+      -0.04 + bob + jumpArc,
+      center.z - 3.35 * Math.sin(viewerAngle * 0.35) + 2.15 * Math.cos(viewerAngle * 0.35)
+    );
+    qqxinGroup.rotation.set(0, 0.36 - viewerAngle * 0.35 + jumpSpin, sway);
+    qqxinLight.intensity = qPop * (1.25 + beatEnergy * 0.45);
+    qqxinLight.position.set(qqxinGroup.position.x + 0.35, 1.8, qqxinGroup.position.z + 1.35);
+
+    // Natural periodic blinking every ~3.8s
+    const blinkCycle = t % 3.8;
+    const blinkAmt = blinkCycle > 3.62 ? Math.sin(((blinkCycle - 3.62) / 0.18) * Math.PI) : 0;
+    const eyeScaleY = Math.max(0.08, 1 - blinkAmt * 0.92);
+    for (const eye of qqxinEyes) {
+      eye.scale.y = eyeScaleY;
+    }
+  } else {
+    qqxinLight.intensity = 0;
+  }
+
   // Particle tree uniforms & runner wave + real-time audio beat reactivity
   const growth = ease(burstTime + 0.6, branchSpreadEnd, t);
   const lampTime = t - lightReplay + 26.12;
@@ -2731,13 +2813,15 @@ renderer.domElement.addEventListener('pointerdown', event => {
 });
 renderer.domElement.addEventListener('pointermove', event => {
   if (!drag) {
-    // Hover detection on base gift boxes after reveal
+    // Hover detection on QQxin chibi & base gift boxes after reveal
     if (elapsed >= duration && !manual && !reduced.matches) {
       const ray = new T.Raycaster();
       ray.setFromCamera({ x: event.clientX / innerWidth * 2 - 1, y: 1 - event.clientY / innerHeight * 2 }, camera);
-      const hits = ray.intersectObjects(baseGiftHitTargets, false);
+      const qHits = ray.intersectObject(qqxinHitMesh, false);
+      qqxinHovered = qHits.length > 0;
+      const hits = qqxinHovered ? [] : ray.intersectObjects(baseGiftHitTargets, false);
       hoveredGiftIndex = hits.length ? hits[0].object.userData.giftIndex : -1;
-      renderer.domElement.style.cursor = hoveredGiftIndex >= 0 ? 'pointer' : '';
+      renderer.domElement.style.cursor = (qqxinHovered || hoveredGiftIndex >= 0) ? 'pointer' : '';
     }
     return;
   }
@@ -2755,6 +2839,21 @@ renderer.domElement.addEventListener('pointerup', event => {
   if (!drag || drag.moved || elapsed < duration) return;
   const ray = new T.Raycaster();
   ray.setFromCamera({ x: event.clientX / innerWidth * 2 - 1, y: 1 - event.clientY / innerHeight * 2 }, camera);
+  // 0. Check if clicking the QQxin chibi figure
+  if (ray.intersectObject(qqxinHitMesh, false).length) {
+    const nowSec = currentTime();
+    qqxinJumpTime = nowSec;
+    const wp = V(0, 0, 0);
+    qqxinGroup.getWorldPosition(wp);
+    wp.y += 1.65;
+    sparkle = { at: wp, time: nowSec };
+    launchFirework(nowSec, true);
+    giftBadge.textContent = '✦ 专属主角 · QQ 馨 ✦';
+    giftTitle.textContent = '圣诞快乐，可爱的 QQ 馨';
+    giftBody.textContent = '你就是这个冬夜里最闪闪发光的小主角！愿黑长直微风吹拂的每一天，都有星光、烟花和满怀的好运一直陪着你。';
+    giftModal.classList.add('open');
+    return;
+  }
   // 1. Check if clicking one of the 7 base gift boxes
   const giftHits = ray.intersectObjects(baseGiftHitTargets, false);
   if (giftHits.length) {
@@ -2961,12 +3060,14 @@ Promise.all([
   readModel('pine'),
   readModel('chalet'),
   readModel('lamp'),
-]).then(([santa, reindeer, pine, chalet, lamp]) => {
+  readModel('qqxin'),
+]).then(([santa, reindeer, pine, chalet, lamp, qqxin]) => {
   prepareDriver(santa);
   prepareReindeer(reindeer);
   prepareScultaForest(pine);
   prepareScultaVillage(chalet);
   prepareScultaLamps(lamp);
+  prepareQQxin(qqxin);
   resize();
   window.preview.ready = true;
   syncAudio();

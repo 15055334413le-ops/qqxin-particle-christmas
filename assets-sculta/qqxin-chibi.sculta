@@ -1,0 +1,174 @@
+# Chibi Q-Version Figure of QQxin — Sculta-Pipe (Z-up, -Y facing front -> +Z in glTF)
+# Photo features:
+# - Jet-black glossy long flowing hair, wispy parted air bangs, cheek-framing side locks
+# - Fair smooth oval chibi face, large bright dark almond eyes + catchlights + subtle eyeliner, peach blush, rosy smile
+# - Signature cream-white ribbed high mock-neck collar with collarbone cutout + delicate silver chain necklace
+# - Warm oatmeal pleated winter skirt & cream fur-trimmed snow boots
+
+# --- 1. SNOW BOOTS & LEGS ---
+boot_l = revolve([
+  (0.001, 0.00), (0.088, 0.00), (0.092, 0.05), (0.078, 0.14), (0.072, 0.22), (0.001, 0.22)
+], segs=24) | scale(0.95, 1.25, 1.0) | move(-0.105, -0.02, 0.0)
+  | mat("boot_cream_l", color=(0.94, 0.91, 0.85), roughness=0.72)
+
+boot_r = revolve([
+  (0.001, 0.00), (0.088, 0.00), (0.092, 0.05), (0.078, 0.14), (0.072, 0.22), (0.001, 0.22)
+], segs=24) | scale(0.95, 1.25, 1.0) | move(0.105, -0.02, 0.0)
+  | mat("boot_cream_r", color=(0.94, 0.91, 0.85), roughness=0.72)
+
+boot_cuff_l = torus(0.074, 0.026, segs=22, rings=10, at=(-0.105, -0.01, 0.22)) | mat("fur_white_l", color=(0.98, 0.97, 0.96), roughness=0.88)
+boot_cuff_r = torus(0.074, 0.026, segs=22, rings=10, at=(0.105, -0.01, 0.22)) | mat("fur_white_r", color=(0.98, 0.97, 0.96), roughness=0.88)
+
+legs = [
+  cyl(0.048, 0.16, segs=18, at=(-0.105, 0.0, 0.30)),
+  cyl(0.048, 0.16, segs=18, at=(0.105, 0.0, 0.30)),
+] | mat("skin_legs", color=(0.985, 0.915, 0.875), roughness=0.50)
+
+# --- 2. COZY WINTER PLEATED SKIRT ---
+skirt = revolve([
+  (0.001, 0.33), (0.265, 0.33), (0.245, 0.42), (0.205, 0.50), (0.168, 0.56), (0.001, 0.56)
+], segs=32) | mat("skirt_beige", color=(0.90, 0.86, 0.80), roughness=0.74)
+
+# --- 3. SIGNATURE CREAM-WHITE CUTOUT MOCK-NECK SWEATER & SILVER NECKLACE ---
+sweater_body = revolve([
+  (0.001, 0.54), (0.172, 0.54), (0.192, 0.62), (0.188, 0.72), (0.162, 0.79), (0.125, 0.825), (0.001, 0.825)
+], segs=32) | mat("sweater_cream", color=(0.97, 0.96, 0.90), roughness=0.74)
+
+# Exposed fair collarbone skin inside the front cutout
+collarbone_skin = revolve([
+  (0.001, 0.75), (0.145, 0.76), (0.138, 0.825), (0.102, 0.875), (0.075, 0.92), (0.001, 0.92)
+], segs=28) | mat("skin_chest", color=(0.99, 0.925, 0.885), roughness=0.44)
+
+# Knit shoulders & back framing the signature front collarbone V-cutout
+shoulder_wrap = [
+  sphere(0.084, segs=18, at=(-0.148, 0.01, 0.81)),
+  sphere(0.084, segs=18, at=(0.148, 0.01, 0.81)),
+  box(0.24, 0.12, 0.13, at=(0.0, 0.072, 0.82)) | bevel(vertical, 0.04, segs=2),
+] | mat("sweater_shoulders", color=(0.97, 0.96, 0.90), roughness=0.74)
+
+# Signature high ribbed mock-neck collar choker
+mock_neck = revolve([
+  (0.086, 0.885), (0.091, 0.915), (0.089, 0.955), (0.083, 0.978),
+  (0.066, 0.978), (0.066, 0.885), (0.086, 0.885)
+], segs=32) | mat("sweater_collar", color=(0.98, 0.97, 0.91), roughness=0.70)
+
+# Delicate silver collarbone necklace (-Y front)
+necklace = tube([
+  (-0.076, -0.032, 0.885),
+  (-0.046, -0.122, 0.832),
+  (0.000, -0.140, 0.812),
+  (0.046, -0.122, 0.832),
+  (0.076, -0.032, 0.885),
+], r=0.005) | mat("silver_chain", color=(0.92, 0.95, 1.0), metallic=0.94, roughness=0.14)
+
+necklace_pendant = sphere(0.011, segs=12, at=(0.0, -0.142, 0.808))
+  | mat("silver_pendant", color=(0.98, 0.98, 1.0), metallic=0.92, roughness=0.10, emissive=(0.96, 0.92, 1.0), emissive_strength=0.55)
+
+# Cute cozy sweater sleeves & hands (left arm relaxed, right arm waving hello!)
+sleeve_l = tube([(-0.165, 0.0, 0.80), (-0.245, -0.02, 0.68), (-0.265, -0.05, 0.56)], r=0.058)
+  | mat("sleeve_l", color=(0.97, 0.96, 0.90), roughness=0.74)
+hand_l = sphere(0.046, segs=16, at=(-0.270, -0.062, 0.525))
+  | mat("skin_hand_l", color=(0.99, 0.925, 0.885), roughness=0.46)
+
+sleeve_r = tube([(0.165, 0.0, 0.80), (0.255, -0.04, 0.76), (0.325, -0.08, 0.86)], r=0.058)
+  | mat("sleeve_r", color=(0.97, 0.96, 0.90), roughness=0.74)
+hand_r = sphere(0.046, segs=16, at=(0.348, -0.096, 0.898))
+  | mat("skin_hand_r", color=(0.99, 0.925, 0.885), roughness=0.46)
+
+# --- 4. FAIR CHIBI HEAD & EXPRESSIVE FACIAL FEATURES (-Y FRONT) ---
+head = revolve([
+  (0.001, 0.948),
+  (0.088, 0.958),
+  (0.168, 1.000),
+  (0.228, 1.072),
+  (0.250, 1.168),
+  (0.242, 1.268),
+  (0.198, 1.352),
+  (0.122, 1.406),
+  (0.001, 1.425),
+], segs=40) | scale(1.0, 0.94, 1.0) | mat("skin_face", color=(0.995, 0.942, 0.918), roughness=0.42)
+
+# Large glossy dark-brown/black almond eyes (slightly tilted, bright catchlights!)
+eye_l = sphere(0.046, segs=22) | scale(1.18, 0.42, 0.92) | rot(0, 0, -14) | move(-0.086, -0.214, 1.132)
+  | mat("eye_dark_l", color=(0.07, 0.045, 0.045), roughness=0.08, metallic=0.12)
+eye_r = sphere(0.046, segs=22) | scale(1.18, 0.42, 0.92) | rot(0, 0, 14) | move(0.086, -0.214, 1.132)
+  | mat("eye_dark_r", color=(0.07, 0.045, 0.045), roughness=0.08, metallic=0.12)
+
+# Bright white star-sparkle eye catchlights (main + secondary)
+eye_hi_l = [
+  sphere(0.015, segs=12, at=(-0.072, -0.232, 1.150)),
+  sphere(0.008, segs=10, at=(-0.100, -0.229, 1.118)),
+] | mat("eye_hi_l", color=(1.0, 1.0, 1.0), emissive=(1.0, 1.0, 1.0), emissive_strength=1.2, roughness=0.05)
+
+eye_hi_r = [
+  sphere(0.015, segs=12, at=(0.100, -0.232, 1.150)),
+  sphere(0.008, segs=10, at=(0.072, -0.229, 1.118)),
+] | mat("eye_hi_r", color=(1.0, 1.0, 1.0), emissive=(1.0, 1.0, 1.0), emissive_strength=1.2, roughness=0.05)
+
+# Delicate winged upper eyelash lines
+lash_l = tube([(-0.044, -0.220, 1.154), (-0.088, -0.218, 1.168), (-0.136, -0.194, 1.158)], r=0.0075)
+  | mat("lash_l", color=(0.05, 0.04, 0.04), roughness=0.35)
+lash_r = tube([(0.044, -0.220, 1.154), (0.088, -0.218, 1.168), (0.136, -0.194, 1.158)], r=0.0075)
+  | mat("lash_r", color=(0.05, 0.04, 0.04), roughness=0.35)
+
+# Soft peach-pink cheek blushes (correctly scaled BEFORE moving!)
+blush_l = sphere(0.042, segs=18) | scale(1.22, 0.28, 0.68) | rot(0, 0, -24) | move(-0.128, -0.195, 1.076)
+  | mat("cheek_blush_l", color=(0.985, 0.72, 0.74), roughness=0.56)
+blush_r = sphere(0.042, segs=18) | scale(1.22, 0.28, 0.68) | rot(0, 0, 24) | move(0.128, -0.195, 1.076)
+  | mat("cheek_blush_r", color=(0.985, 0.72, 0.74), roughness=0.56)
+
+# Rosy-pink gentle smiling lips nestled smoothly on the face
+lips = tube([
+  (-0.032, -0.205, 1.032),
+  (-0.014, -0.212, 1.025),
+  (0.000, -0.214, 1.026),
+  (0.014, -0.212, 1.025),
+  (0.032, -0.205, 1.032),
+], r=0.0105) | mat("lips_rosy", color=(0.90, 0.40, 0.48), roughness=0.25)
+
+# --- 5. SIGNATURE JET-BLACK LONG FLOWING HAIR + WISPY AIR BANGS ---
+hair_crown = sphere(0.270, segs=36, rings=22, at=(0.0, 0.025, 1.208))
+  | scale(1.02, 0.98, 1.02)
+  | cut(box(0.60, 0.42, 0.36, at=(0.0, -0.23, 1.05)))
+  | mat("hair_black", color=(0.055, 0.048, 0.055), roughness=0.30)
+
+# Long flowing glossy back hair cascading down to the skirt
+hair_back = loft([
+  (0.45, [(-0.28,0.20), (-0.12,0.24), (0.0,0.25), (0.12,0.24), (0.28,0.20), (0.24,0.10), (0.0,0.13), (-0.24,0.10)]),
+  (0.75, [(-0.29,0.18), (-0.13,0.23), (0.0,0.24), (0.13,0.23), (0.29,0.18), (0.22,0.08), (0.0,0.11), (-0.22,0.08)]),
+  (1.05, [(-0.28,0.13), (-0.14,0.22), (0.0,0.24), (0.14,0.22), (0.28,0.13), (0.20,0.04), (0.0,0.08), (-0.20,0.04)]),
+  (1.24, [(-0.25,0.08), (-0.14,0.20), (0.0,0.23), (0.14,0.20), (0.25,0.08), (0.18,-0.02), (0.0,0.03), (-0.18,-0.02)]),
+], segs=24) | mat("hair_back", color=(0.055, 0.048, 0.055), roughness=0.30)
+
+# Tapered long side hair locks framing both cheeks & cascading over shoulders
+side_lock_l = loft([
+  (0.56, [(-0.24,-0.12), (-0.21,-0.13), (-0.20,-0.09), (-0.23,-0.08)]),
+  (0.76, [(-0.28,-0.13), (-0.20,-0.15), (-0.19,-0.07), (-0.27,-0.06)]),
+  (1.00, [(-0.29,-0.13), (-0.20,-0.15), (-0.19,-0.05), (-0.28,-0.05)]),
+  (1.20, [(-0.27,-0.12), (-0.20,-0.15), (-0.18,-0.05), (-0.25,-0.04)]),
+  (1.34, [(-0.21,-0.11), (-0.15,-0.14), (-0.14,-0.06), (-0.20,-0.05)]),
+], segs=16) | mat("hair_side_l", color=(0.055, 0.048, 0.055), roughness=0.30)
+
+side_lock_r = loft([
+  (0.56, [(0.24,-0.12), (0.23,-0.08), (0.20,-0.09), (0.21,-0.13)]),
+  (0.76, [(0.28,-0.13), (0.27,-0.06), (0.19,-0.07), (0.20,-0.15)]),
+  (1.00, [(0.29,-0.13), (0.28,-0.05), (0.19,-0.05), (0.20,-0.15)]),
+  (1.20, [(0.27,-0.12), (0.25,-0.04), (0.18,-0.05), (0.20,-0.15)]),
+  (1.34, [(0.21,-0.11), (0.20,-0.05), (0.14,-0.06), (0.15,-0.14)]),
+], segs=16) | mat("hair_side_r", color=(0.055, 0.048, 0.055), roughness=0.30)
+
+# Wispy parted air bangs curving gracefully over forehead (-Y front)
+bangs_l = [
+  tube([(-0.015, -0.15, 1.39), (-0.055, -0.222, 1.30), (-0.085, -0.234, 1.21)], r=0.018),
+  tube([(-0.055, -0.14, 1.38), (-0.118, -0.212, 1.28), (-0.158, -0.218, 1.18)], r=0.025),
+  tube([(-0.105, -0.12, 1.36), (-0.178, -0.186, 1.25), (-0.215, -0.182, 1.13)], r=0.032),
+] | mat("hair_bangs_l", color=(0.055, 0.048, 0.055), roughness=0.30)
+
+bangs_r = [
+  tube([(0.015, -0.15, 1.39), (0.055, -0.222, 1.30), (0.085, -0.234, 1.21)], r=0.018),
+  tube([(0.055, -0.14, 1.38), (0.118, -0.212, 1.28), (0.158, -0.218, 1.18)], r=0.025),
+  tube([(0.105, -0.12, 1.36), (0.178, -0.186, 1.25), (0.215, -0.182, 1.13)], r=0.032),
+] | mat("hair_bangs_r", color=(0.055, 0.048, 0.055), roughness=0.30)
+
+bang_center = tube([(0.0, -0.155, 1.395), (0.006, -0.228, 1.31), (0.010, -0.238, 1.225)], r=0.012)
+  | mat("hair_bang_mid", color=(0.055, 0.048, 0.055), roughness=0.30)

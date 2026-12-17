@@ -7,6 +7,7 @@ const modelPaths = {
   pine: './snowy-pine.glb',
   chalet: './winter-chalet.glb',
   lamp: './winter-lamp.glb',
+  qqxin: './qqxin-chibi.glb',
 };
 const models = Object.fromEntries(await Promise.all(
   Object.entries(modelPaths).map(async ([name, path]) => {
