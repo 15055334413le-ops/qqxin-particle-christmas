@@ -686,7 +686,12 @@ function tryAddPine(x, z, scaleMin, scaleMax, liftExtra = 0) {
   if (z > 6.8 && Math.abs(x) < 13.8) return;
   if (z > -2.5 && z < 14.5 && x > -15.5 && x < 14.5) return;
   if (nearCabin(x, z)) return;
-  const scale = scaleMin + random() * (scaleMax - scaleMin);
+  let scale = scaleMin + random() * (scaleMax - scaleMin);
+  // Keep trees directly beneath Santa's approach flight corridor shorter so the sleigh flies cleanly above the canopy
+  if (z < -12 && Math.abs(x) < 6.5) {
+    scale = Math.min(scale, 0.75 + random() * 0.35);
+    liftExtra *= 0.45;
+  }
   const yBase = shoreElevation(x, z) - 0.10 + liftExtra;
   forestConfigs.push({ x, y: yBase, z, scale, rot: random() * tau });
 }
@@ -2486,8 +2491,8 @@ const glimmer = particleCloud(Array.from({ length: 18 }, (_, i) => ({
 // ============================================================
 const flightEnd = 4.45;
 const arcEnd = 8.6;
-const flight = new T.CubicBezierCurve3(V(0.05, 8.2, -54), V(-0.3, 7, -26), V(3.45, 5.05, 2.4), V(3.42, 4.9, 5.6));
-const departure = new T.CubicBezierCurve3(flight.v3, V(3.38, 4.71, 9.65), V(-5.4, 4.29, 9.92), V(-18, 6.25, 6.85));
+const flight = new T.CubicBezierCurve3(V(0.05, 13.8, -54), V(-0.3, 11.4, -26), V(3.45, 5.85, 2.4), V(3.42, 5.25, 5.6));
+const departure = new T.CubicBezierCurve3(flight.v3, V(3.38, 5.15, 9.65), V(-5.4, 5.8, 9.92), V(-18, 10.2, 6.85));
 const landingTime = 10.25;
 const dropTime = 7.10;
 
@@ -2526,7 +2531,7 @@ function cameraShot(t, gift, ship) {
   const bank = ease(4.25, 7.1, t);
   const panGift = ease(dropTime, 8.23, t);
   const touch = ease(8.1, landingTime, t);
-  const position = V(lerp(0, 3.8, arrive) - 2.05 * bank, lerp(5.65, 5.28, arrive), lerp(19.7, 14.6, arrive) + bank * 2.6);
+  const position = V(lerp(0, 3.8, arrive) - 2.05 * bank, lerp(6.6, 5.45, arrive), lerp(19.7, 14.6, arrive) + bank * 2.6);
   const chase = gift.clone().add(V(lerp(4.15, 2.72, touch), lerp(3.5, 1.56, touch), lerp(6.9, 3.85, touch)));
   position.lerp(chase, panGift);
   const aim = V(ship.x * 0.88 - 2.48 * bank, ship.y + 0.34, ship.z + 1.25);
