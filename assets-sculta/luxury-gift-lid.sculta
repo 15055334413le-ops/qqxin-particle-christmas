@@ -1,0 +1,43 @@
+# Luxury Filigree Jewel Gift Box — SCULPTED LID WITH 8-LOOP BOW & DIAMOND CLASP (Z-up, centered at z=0)
+
+lid_cap = box(1.10, 1.10, 0.17, at=(0, 0, 0.02)) | bevel(vertical, 0.045, segs=3)
+  | mat("gift_velvet", color=(0.44, 0.27, 0.68), roughness=0.46)
+
+lid_gold_edge = box(1.115, 1.115, 0.032, at=(0, 0, -0.05)) | bevel(vertical, 0.045, segs=2)
+  | mat("gift_gold_lid", color=(0.94, 0.77, 0.46), metallic=0.88, roughness=0.20)
+
+lid_ribbons = [
+  box(1.118, 0.19, 0.176, at=(0, 0, 0.022)),
+  box(0.19, 1.118, 0.176, at=(0, 0, 0.022)),
+] | mat("gift_ribbon", color=(0.92, 0.85, 1.0), metallic=0.48, roughness=0.24)
+
+# 4 outer sculpted bow loops + 4 inner raised bow loops + 2 flowing tails
+def bow_loop(deg, rad, h) = tube([
+  (0, 0, 0.11),
+  (rad * 0.48 * cos(deg * pi / 180), rad * 0.48 * sin(deg * pi / 180), h),
+  (rad * cos(deg * pi / 180), rad * sin(deg * pi / 180), h * 0.80),
+  (rad * 0.82 * cos(deg * pi / 180), rad * 0.82 * sin(deg * pi / 180), 0.13),
+  (0, 0, 0.11),
+], r=0.036)
+
+bow_outer = [
+  bow_loop(45, 0.38, 0.30), bow_loop(135, 0.38, 0.30),
+  bow_loop(225, 0.38, 0.30), bow_loop(315, 0.38, 0.30),
+] | mat("gift_ribbon_bow1", color=(0.92, 0.85, 1.0), metallic=0.48, roughness=0.24)
+
+bow_inner = [
+  bow_loop(0, 0.26, 0.34), bow_loop(90, 0.26, 0.34),
+  bow_loop(180, 0.26, 0.34), bow_loop(270, 0.26, 0.34),
+] | mat("gift_ribbon_bow2", color=(0.95, 0.89, 1.0), metallic=0.52, roughness=0.22)
+
+bow_tails = [
+  tube([(0, 0, 0.11), (-0.18, -0.20, 0.14), (-0.34, -0.38, 0.10), (-0.44, -0.50, 0.03)], r=0.024),
+  tube([(0, 0, 0.11), ( 0.18, -0.20, 0.14), ( 0.34, -0.38, 0.10), ( 0.44, -0.50, 0.03)], r=0.024),
+] | mat("gift_ribbon_tails", color=(0.92, 0.85, 1.0), metallic=0.48, roughness=0.24)
+
+# Faceted crystal diamond center brooch in golden bezel
+brooch_bezel = torus(0.072, 0.018, segs=20, rings=8, at=(0, 0, 0.145))
+  | mat("gift_gold_brooch", color=(0.95, 0.78, 0.46), metallic=0.92, roughness=0.16)
+
+brooch_gem = icosphere(0.068, subdiv=1) | scale(1.0, 1.0, 0.65) | move(0, 0, 0.155)
+  | mat("gift_gem", color=(0.90, 0.94, 1.0), emissive=(0.68, 0.78, 1.0), emissive_strength=0.65, metallic=0.25, roughness=0.08)

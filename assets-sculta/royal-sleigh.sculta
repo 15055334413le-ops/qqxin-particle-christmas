@@ -1,0 +1,145 @@
+# Ornate Baroque Royal Christmas Sleigh — Sculta-Pipe (Z-up, -Y front -> +Z glTF)
+# Sculpted swan-neck curved body, curled golden runners, plush tufted velvet seat, ornate hexagonal lanterns, and pleated velvet gift sack
+
+# --- 1. CURLED GOLDEN RUNNERS & FILIGREE STRUTS (left & right) ---
+def runner_rail(sx) = tube([
+  (sx * 0.74,  1.56, 0.22),
+  (sx * 0.74,  1.10, 0.11),
+  (sx * 0.74, -0.78, 0.11),
+  (sx * 0.74, -1.42, 0.20),
+  (sx * 0.74, -1.76, 0.50),
+  (sx * 0.74, -1.64, 0.68),
+  (sx * 0.74, -1.48, 0.58),
+], r=0.044)
+
+def runner_inner(sx) = tube([
+  (sx * 0.74,  1.32, 0.48),
+  (sx * 0.74,  0.86, 0.44),
+  (sx * 0.74, -0.82, 0.44),
+  (sx * 0.74, -1.25, 0.56),
+  (sx * 0.74, -1.52, 0.80),
+], r=0.028)
+
+def runner_struts(sx) = [
+  tube([(sx * 0.74,  1.05, 0.12), (sx * 0.74,  1.12, 0.28), (sx * 0.74,  0.98, 0.45)], r=0.028),
+  tube([(sx * 0.74,  0.22, 0.12), (sx * 0.74,  0.28, 0.28), (sx * 0.74,  0.18, 0.44)], r=0.028),
+  tube([(sx * 0.74, -0.62, 0.12), (sx * 0.74, -0.56, 0.28), (sx * 0.74, -0.68, 0.44)], r=0.028),
+  tube([(sx * 0.74, -1.24, 0.17), (sx * 0.74, -1.16, 0.34), (sx * 0.74, -1.24, 0.54)], r=0.026),
+]
+
+runners_gold = [
+  runner_rail(-1), runner_rail(1),
+  runner_inner(-1), runner_inner(1),
+  cyl(0.028, 1.48, segs=12, axis=x, at=(0,  0.96, 0.26)),
+  cyl(0.028, 1.48, segs=12, axis=x, at=(0, -0.68, 0.26)),
+  cyl(0.024, 1.48, segs=12, axis=x, at=(0, -1.40, 0.44)),
+] | mat("sleigh_gold", color=(0.94, 0.76, 0.44), metallic=0.88, roughness=0.20)
+
+struts_l = runner_struts(-1) | mat("sleigh_gold_sl", color=(0.94, 0.76, 0.44), metallic=0.88, roughness=0.20)
+struts_r = runner_struts(1)  | mat("sleigh_gold_sr", color=(0.94, 0.76, 0.44), metallic=0.88, roughness=0.20)
+
+# --- 2. SCULPTED SWAN-NECK CRIMSON VELVET SLEIGH BODY ---
+# Side profile polygon (in Y-Z plane, extruded along X)
+_side_poly = [
+  (-1.46, 0.56), (-1.22, 0.36), (0.98, 0.36), (1.36, 0.52),
+  (1.52, 0.92), (1.42, 1.38), (1.14, 1.46), (0.86, 1.02),
+  (0.42, 0.76), (-0.74, 0.76), (-1.12, 0.92), (-1.54, 1.12),
+  (-1.58, 0.84)
+]
+
+side_l = extrude2d(_side_poly, -0.055, 0.055) | rot(90, 0, 90) | move(-0.74, 0, 0)
+  | mat("sleigh_crimson_l", color=(0.46, 0.11, 0.24), roughness=0.38, metallic=0.14)
+
+side_r = extrude2d(_side_poly, -0.055, 0.055) | rot(90, 0, 90) | move(0.74, 0, 0)
+  | mat("sleigh_crimson_r", color=(0.46, 0.11, 0.24), roughness=0.38, metallic=0.14)
+
+# Ornate gold upper rim molding sweeping along both sides
+def upper_rim(sx) = tube([
+  (sx * 0.74,  1.42, 1.38),
+  (sx * 0.74,  1.14, 1.46),
+  (sx * 0.74,  0.86, 1.02),
+  (sx * 0.74,  0.42, 0.77),
+  (sx * 0.74, -0.74, 0.77),
+  (sx * 0.74, -1.12, 0.93),
+  (sx * 0.74, -1.54, 1.13),
+], r=0.032)
+
+# Baroque gold filigree spiral medallions along both outer sides
+def filigree_scroll(sx, y0) = tube([
+  (sx * 0.805, y0 + 0.16 * (1 - i / 20) * cos(i * 0.58), 0.58 + 0.10 * (1 - i / 20) * sin(i * 0.58))
+  for i in range(20)
+], r=0.012)
+
+trim_gold = [
+  upper_rim(-1), upper_rim(1),
+  filigree_scroll(-1, -0.78), filigree_scroll(-1, -0.18), filigree_scroll(-1, 0.44),
+  filigree_scroll(1,  -0.78), filigree_scroll(1,  -0.18), filigree_scroll(1,  0.44),
+] | mat("sleigh_trim_gold", color=(0.95, 0.78, 0.46), metallic=0.90, roughness=0.18)
+
+# Plush snowy fur trim along upper cockpit arch
+fur_edge = [
+  tube([(-0.70, 1.14, 1.46), (-0.70, 0.86, 1.03), (-0.70, 0.42, 0.79), (-0.70, -0.70, 0.79)], r=0.038),
+  tube([( 0.70, 1.14, 1.46), ( 0.70, 0.86, 1.03), ( 0.70, 0.42, 0.79), ( 0.70, -0.70, 0.79)], r=0.038),
+  tube([(-0.68, 1.38, 1.42), (0.0, 1.44, 1.48), (0.68, 1.38, 1.42)], r=0.055),
+] | mat("sleigh_fur", color=(0.97, 0.95, 0.98), roughness=0.84)
+
+# Floor deck, curved front dashboard & plush quilted backrest/seat
+deck = box(1.44, 2.58, 0.22, at=(0, -0.02, 0.46)) | bevel(vertical, 0.05, segs=2)
+  | mat("sleigh_deck", color=(0.42, 0.10, 0.22), roughness=0.42)
+
+dashboard = box(1.42, 0.16, 0.62) | bevel(vertical, 0.04, segs=2) | rot(26, 0, 0) | move(0, -1.26, 0.76)
+  | mat("sleigh_dash", color=(0.46, 0.11, 0.24), roughness=0.38)
+
+dash_gold = tube([(-0.72, -1.40, 1.06), (0.0, -1.46, 1.12), (0.72, -1.40, 1.06)], r=0.034)
+  | mat("sleigh_dash_gold", color=(0.95, 0.78, 0.46), metallic=0.90, roughness=0.18)
+
+seat_cushion = box(1.28, 0.86, 0.24, at=(0, 0.12, 0.67)) | bevel(all, 0.06, segs=3)
+  | mat("sleigh_leather", color=(0.28, 0.13, 0.19), roughness=0.46)
+
+backrest = box(1.26, 0.22, 0.58) | bevel(all, 0.05, segs=2) | rot(10, 0, 0) | move(0, 0.52, 0.96)
+  | mat("sleigh_backrest", color=(0.28, 0.13, 0.19), roughness=0.46)
+
+# Rear curved deck backplate
+rear_plate = box(1.40, 0.16, 0.92) | bevel(vertical, 0.05, segs=2) | rot(-16, 0, 0) | move(0, 1.32, 0.96)
+  | mat("sleigh_rear", color=(0.46, 0.11, 0.24), roughness=0.38)
+
+# --- 3. PAIR OF ORNATE HEXAGONAL CARRIAGE LANTERNS ---
+def lantern_body(sx) = [
+  tube([(sx * 0.65, -0.44, 0.86), (sx * 0.67, -0.58, 1.04), (sx * 0.67, -0.68, 1.08)], r=0.026),
+  cone(0.11, 0.015, 0.09, segs=6, at=(sx * 0.67, -0.68, 0.97)),
+  cyl(0.088, 0.03, segs=6, at=(sx * 0.67, -0.68, 0.74)),
+]
+lantern_metal = [
+  tube([(-0.65, -0.44, 0.86), (-0.67, -0.58, 1.04), (-0.67, -0.68, 1.08)], r=0.026),
+  tube([( 0.65, -0.44, 0.86), ( 0.67, -0.58, 1.04), ( 0.67, -0.68, 1.08)], r=0.026),
+  cone(0.11, 0.015, 0.09, segs=6, at=(-0.67, -0.68, 0.97)),
+  cone(0.11, 0.015, 0.09, segs=6, at=( 0.67, -0.68, 0.97)),
+  cyl(0.088, 0.03, segs=6, at=(-0.67, -0.68, 0.74)),
+  cyl(0.088, 0.03, segs=6, at=( 0.67, -0.68, 0.74)),
+] | mat("lantern_gold", color=(0.95, 0.78, 0.46), metallic=0.90, roughness=0.18)
+
+lantern_glass = [
+  cone(0.062, 0.082, 0.17, segs=6, at=(-0.67, -0.68, 0.84)),
+  cone(0.062, 0.082, 0.17, segs=6, at=( 0.67, -0.68, 0.84)),
+] | mat("lantern_glow", color=(1.0, 0.90, 0.68), emissive=(1.0, 0.66, 0.28), emissive_strength=2.2, roughness=0.16)
+
+# --- 4. PLUMP PLEATED VELVET SANTA GIFT SACK WITH GOLDEN ROPE ---
+def sack_ring(r, z_off, pleats=10, amp=0.07) = [
+  (
+    r * (1 + amp * cos(pleats * 2 * pi * i / 24)) * cos(2 * pi * i / 24),
+    r * 0.82 * (1 + amp * cos(pleats * 2 * pi * i / 24)) * sin(2 * pi * i / 24)
+  )
+  for i in range(24)
+]
+
+gift_sack = loft([
+  (0.56, sack_ring(0.42, 0, 10, 0.05)),
+  (0.84, sack_ring(0.55, 0, 10, 0.06)),
+  (1.16, sack_ring(0.46, 0, 10, 0.07)),
+  (1.40, sack_ring(0.18, 0, 10, 0.09)),
+  (1.56, sack_ring(0.25, 0, 10, 0.12)),
+], segs=24) | move(0.12, 0.92, 0.0)
+  | mat("sack_velvet", color=(0.38, 0.18, 0.46), roughness=0.76)
+
+sack_rope = torus(0.185, 0.026, segs=24, rings=10, at=(0.12, 0.92, 1.40))
+  | mat("sack_cord_gold", color=(0.95, 0.78, 0.46), metallic=0.86, roughness=0.22)

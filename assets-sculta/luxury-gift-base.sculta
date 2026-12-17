@@ -1,0 +1,23 @@
+# Luxury Filigree Jewel Gift Box — BASE (Z-up, unit size ~1.0m, rest at z=0)
+# Stepped plinth base, beveled velvet walls, ornate corner gold pillars, satin cross ribbons & inner gold rim
+
+plinth = box(1.06, 1.06, 0.07, z0=0) | bevel(vertical, 0.04, segs=3)
+  | mat("gift_gold_plinth", color=(0.94, 0.77, 0.46), metallic=0.88, roughness=0.20)
+
+body_walls = box(0.98, 0.98, 0.82, z0=0.06) | bevel(vertical, 0.035, segs=3)
+  | mat("gift_velvet", color=(0.44, 0.27, 0.68), roughness=0.46)
+
+corner_pillars = [
+  cyl(0.032, 0.83, segs=12, at=(-0.485, -0.485, 0.47)),
+  cyl(0.032, 0.83, segs=12, at=( 0.485, -0.485, 0.47)),
+  cyl(0.032, 0.83, segs=12, at=(-0.485,  0.485, 0.47)),
+  cyl(0.032, 0.83, segs=12, at=( 0.485,  0.485, 0.47)),
+] | mat("gift_gold_corners", color=(0.94, 0.77, 0.46), metallic=0.88, roughness=0.20)
+
+ribbons = [
+  box(1.005, 0.175, 0.82, at=(0, 0, 0.47)),
+  box(0.175, 1.005, 0.82, at=(0, 0, 0.47)),
+] | mat("gift_ribbon", color=(0.92, 0.85, 1.0), metallic=0.48, roughness=0.24)
+
+upper_rim = box(1.01, 1.01, 0.035, at=(0, 0, 0.87)) | bevel(vertical, 0.03, segs=2)
+  | mat("gift_gold_rim", color=(0.94, 0.77, 0.46), metallic=0.88, roughness=0.20)

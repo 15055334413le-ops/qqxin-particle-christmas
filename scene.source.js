@@ -25,6 +25,8 @@ const giftClose = document.querySelector('#gift-close');
 const knockRipple = document.querySelector('#knock-ripple');
 const chibiBubble = document.querySelector('#chibi-bubble');
 const introSeal = document.querySelector('#intro-seal');
+const sealCta = document.querySelector('#seal-cta');
+let assetsReady = false;
 let bubbleTimer;
 function showChibiBubble(text, ms = 2600) {
   if (!chibiBubble) return;
@@ -1160,6 +1162,44 @@ function prepareScultaLamps(lampScene) {
   }
 }
 
+// 2 Snowy Nordic Lakeside Timber Piers extending gently onto the frozen lake
+function prepareScultaPiers(pierScene) {
+  const pierLocs = [
+    { x: -16.8, z: -15.8, rot: 0.72, s: 1.05 },
+    { x: 16.5, z: -16.8, rot: -0.68, s: 1.02 },
+  ];
+  for (let i = 0; i < pierLocs.length; i++) {
+    const loc = pierLocs[i];
+    const pier = pierScene.clone(true);
+    pier.position.set(loc.x, -0.14, loc.z);
+    pier.rotation.y = loc.rot;
+    pier.scale.setScalar(loc.s);
+    pier.traverse(node => {
+      if (!node.isMesh) return;
+      node.material = node.material.clone();
+      if (node.material.emissive && node.material.emissive.r > 0.3) {
+        node.material.emissive.set('#ffb456');
+        node.material.emissiveIntensity = 2.1;
+        cabinWindowMats.push({ mat: node.material, phase: i * 1.9 + 0.4 });
+      }
+    });
+    scene.add(pier);
+    const lanternWorld = V(0.82 * loc.s, 2.0 * loc.s, -2.0 * loc.s).applyAxisAngle(V(0, 1, 0), loc.rot).add(V(loc.x, -0.14, loc.z));
+    const halo = new T.Sprite(new T.SpriteMaterial({
+      color: '#ffcf88',
+      map: glowMap,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      toneMapped: false,
+    }));
+    halo.position.copy(lanternWorld);
+    halo.scale.setScalar(1.65);
+    scene.add(halo);
+  }
+}
+
 // Refined Physical Materials Library
 function stdMat(color, metalness = 0.08, roughness = 0.42) {
   return new T.MeshStandardMaterial({ color, metalness, roughness });
@@ -1364,87 +1404,71 @@ function flareTexture() {
 const glowMap = flareTexture();
 
 for (const side of [-1, 1]) {
-  const x = side * 0.74;
-  mesh(sleigh, shell, plum, x, 0, 0);
-  // Primary & secondary gold runners with graceful curled front tips
-  tube(sleigh, gold, [[x, 0.17, -1.52], [x, 0.10, -0.94], [x, 0.10, 0.72], [x, 0.19, 1.36], [x, 0.46, 1.68], [x, 0.56, 1.56], [x, 0.50, 1.44]], 0.044, 34);
-  tube(sleigh, gold, [[x, 0.46, -1.21], [x, 0.43, -0.84], [x, 0.43, 0.74], [x, 0.55, 1.15], [x, 0.78, 1.44]], 0.027, 26);
-  tube(sleigh, gold, [[x, 0.77, -1.42], [x, 1.35, -1.18], [x, 0.87, -0.77], [x, 0.73, -0.42], [x, 0.73, 0.66], [x, 0.86, 1.20]], 0.028, 28);
-  for (const z of [-1.02, -0.24, 0.58]) {
-    link(sleigh, gold, V(x, 0.12, z), V(x, 0.44, z + 0.09), 0.038);
-  }
-  const lineX = x + (side < 0 ? -0.15 : 0.052);
-  tube(sleigh, trim, [[lineX, 0.58, -1.28], [lineX, 0.50, -1.12], [lineX, 0.50, 0.68], [lineX, 0.60, 1.15], [lineX, 0.79, 1.38]], 0.021, 24);
-  // Baroque filigree curls on sleigh sides
-  for (const zCenter of [-0.82, -0.22, 0.39]) {
-    const curls = Array.from({ length: 28 }, (_, i) => {
-      const u = i / 27, a = u * 4.7 * Math.PI, r = 0.155 * (1 - u);
-      return [lineX + side * 0.012, 0.59 + Math.sin(a) * r * 0.58, zCenter + Math.cos(a) * r];
-    });
-    tube(sleigh, gold, curls, 0.011, 32, 8);
-  }
-  // Jewelled studs along trim
-  for (let k = 0; k < 6; k++) {
-    const z = -0.96 + k * 0.34;
-    const gem = mesh(sleigh, gemGeo, k % 2 ? crystalMat : gold, x + side * 0.045, 0.54, z, 0.052, 0.042, 0.052);
-    gem.rotation.x = Math.PI * 0.25;
-  }
-  // Snow-white plush rim along upper sleigh arch
-  tube(sleigh, furTrim, [[x - side * 0.04, 1.36, -1.16], [x - side * 0.04, 0.90, -0.78], [x - side * 0.04, 0.75, -0.35], [x - side * 0.04, 0.75, 0.62]], 0.036, 22);
-
-  // Ornate Carriage Lanterns with warm flickering glow
-  tube(sleigh, gold, [[side * 0.63, 0.87, 0.36], [side * 0.64, 1.04, 0.50], [side * 0.63, 1.08, 0.62]], 0.028, 16);
-  const lamp = group(sleigh, side * 0.64, 0.82, 0.64);
-  const glass = new T.MeshStandardMaterial({ color: '#ffe5c2', emissive: '#ff9d52', emissiveIntensity: 2.1, roughness: 0.18 });
-  mesh(lamp, new T.CylinderGeometry(0.072, 0.056, 0.15, 6), glass, 0, 0, 0);
-  mesh(lamp, new T.ConeGeometry(0.102, 0.075, 6), gold, 0, 0.105, 0);
-  sphere(lamp, gold, 0, 0.155, 0, 0.024, 0.024, 0.024);
-  mesh(lamp, new T.CylinderGeometry(0.082, 0.068, 0.028, 6), gold, 0, -0.084, 0);
-  for (let c = 0; c < 6; c++) {
-    const a = c * tau / 6;
-    link(lamp, gold, V(Math.cos(a) * 0.072, 0.072, Math.sin(a) * 0.072), V(Math.cos(a) * 0.058, -0.072, Math.sin(a) * 0.058), 0.008);
-  }
-  const glow = new T.PointLight('#ffb470', 2.6, 3.2, 1.9);
+  const glow = new T.PointLight('#ffb470', 2.6, 3.4, 1.9);
   glow.position.set(side * 0.68, 0.85, 0.68);
   sleigh.add(glow);
   lanternLights.push(glow);
 
-  const lFlare = new T.Sprite(new T.SpriteMaterial({ color: '#ffca8a', map: glowMap, transparent: true, opacity: 0.58, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
-  lFlare.position.set(side * 0.64, 0.82, 0.66);
+  const lFlare = new T.Sprite(new T.SpriteMaterial({ color: '#ffca8a', map: glowMap, transparent: true, opacity: 0.56, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  lFlare.position.set(side * 0.67, 0.84, 0.68);
   lFlare.scale.setScalar(0.75);
   sleigh.add(lFlare);
   lanternFlares.push(lFlare);
 }
 
-// Sleigh deck, quilted leather seat & plush backrest
-box(sleigh, plum, 0, 0.45, 0, 1.46, 0.22, 2.54);
-box(sleigh, leather, 0, 0.66, -0.11, 1.28, 0.24, 0.84);
-const back = box(sleigh, leather, 0, 0.94, -0.50, 1.24, 0.54, 0.20);
-back.rotation.x = -0.16;
-tube(sleigh, furTrim, [[-0.62, 1.18, -0.56], [0, 1.24, -0.58], [0.62, 1.18, -0.56]], 0.058, 18);
-
-// Velvet Santa Gift Sack with golden rope & stacked presents
-const fabric = velvetMat('#572e6b', '#b882cc', 0.72);
-const fabricSeam = stdMat('#a974a4', 0.16, 0.55);
-const sack = sphere(sleigh, fabric, 0.14, 0.96, -0.90, 0.54, 0.58, 0.41);
-sack.rotation.x = -0.17;
-sphere(sleigh, fabric, 0.14, 1.47, -0.90, 0.20, 0.15, 0.20);
-for (let j = 0; j < 8; j++) {
-  const angle = j * tau / 8;
-  tube(sleigh, fabricSeam, [
-    [0.14 + Math.cos(angle) * 0.16, 1.42, -0.90 + Math.sin(angle) * 0.14],
-    [0.14 + Math.cos(angle) * 0.37, 1.25, -0.90 + Math.sin(angle) * 0.26],
-    [0.14 + Math.cos(angle) * 0.49, 1.04, -0.90 + Math.sin(angle) * 0.36],
-    [0.14 + Math.cos(angle) * 0.41, 0.79, -0.90 + Math.sin(angle) * 0.30],
-  ], 0.012, 16, 6);
-}
-const cord = mesh(sleigh, new T.TorusGeometry(0.17, 0.022, 10, 32), gold, 0.14, 1.46, -0.90);
-cord.rotation.x = Math.PI * 0.5;
-tube(sleigh, gold, [[0.29, 1.45, -0.86], [0.39, 1.36, -0.81], [0.35, 1.24, -0.77]], 0.018);
-
 const escortLight = new T.PointLight('#c6d4ff', 3.4, 8.5, 1.7);
 escortLight.position.set(1.8, 2.8, 2.6);
 team.add(escortLight);
+
+function prepareScultaSleigh(sleighScene) {
+  sleighScene.traverse(node => {
+    if (!node.isMesh) return;
+    const nm = (node.name + ' ' + (node.material?.name || '')).toLowerCase();
+    node.material = node.material.clone();
+    if (nm.includes('gold')) {
+      node.material.metalness = 0.88;
+      node.material.roughness = 0.19;
+    } else if (nm.includes('crimson') || nm.includes('deck') || nm.includes('dash') || nm.includes('rear')) {
+      node.material.roughness = 0.36;
+      node.material.metalness = 0.16;
+    } else if (nm.includes('lantern_glow')) {
+      node.material.emissive.set('#ff9d4a');
+      node.material.emissiveIntensity = 2.2;
+    }
+  });
+  sleigh.add(sleighScene);
+}
+
+function swapGiftGeometry(targetObj, baseScene, lidScene, size, velvetMatRef, ribbonMatRef) {
+  // Replace simple box geometry inside g & lid with Sculta sculpted luxury filigree gift box
+  const toRemoveG = targetObj.g.children.filter(c => c !== targetObj.lid && !c.userData?.keepHit);
+  for (const c of toRemoveG) targetObj.g.remove(c);
+  const toRemoveLid = [...targetObj.lid.children];
+  for (const c of toRemoveLid) targetObj.lid.remove(c);
+
+  const bClone = baseScene.clone(true);
+  bClone.scale.setScalar(size);
+  bClone.traverse(n => {
+    if (!n.isMesh) return;
+    const nm = (n.name + ' ' + (n.material?.name || '')).toLowerCase();
+    if (nm.includes('velvet')) n.material = velvetMatRef;
+    else if (nm.includes('ribbon')) n.material = ribbonMatRef;
+    else if (nm.includes('gold')) n.material = gold;
+  });
+  targetObj.g.add(bClone);
+
+  const lClone = lidScene.clone(true);
+  lClone.scale.setScalar(size);
+  lClone.traverse(n => {
+    if (!n.isMesh) return;
+    const nm = (n.name + ' ' + (n.material?.name || '')).toLowerCase();
+    if (nm.includes('velvet')) n.material = velvetMatRef;
+    else if (nm.includes('ribbon') || nm.includes('bow')) n.material = ribbonMatRef;
+    else if (nm.includes('gold')) n.material = gold;
+    else if (nm.includes('gem')) n.material = crystalMat;
+  });
+  targetObj.lid.add(lClone);
+}
 
 for (const [x, y, z, size, m, rib] of [
   [-0.38, 1.06, -0.94, 0.42, royalBlue, goldSatin],
@@ -2038,12 +2062,15 @@ const baseGifts = baseGiftSpecs.map((spec, idx) => {
   );
   hit.position.y = spec.size * 0.48;
   hit.userData.giftIndex = idx;
+  hit.userData.keepHit = true;
   p.add(hit);
   baseGiftHitTargets.push(hit);
   return {
     g: p,
     lid: built.lid,
     size: spec.size,
+    mat: spec.mat,
+    rib: spec.rib,
     baseY: 0,
     delay: idx * 0.14,
     opened: false,
@@ -3741,7 +3768,7 @@ for (const ev of ['pointerdown', 'touchstart', 'keydown']) {
 
 let snowWaveSfxFired = false;
 function openIntroSeal() {
-  if (introOpened) return;
+  if (introOpened || !assetsReady) return;
   introOpened = true;
   if (introSeal) introSeal.classList.add('opened');
   playSealOpenSfx();
@@ -3838,22 +3865,34 @@ function frame(now) {
 Promise.all([
   readModel('santa'),
   readModel('reindeer'),
+  readModel('sleigh'),
+  readModel('giftBase'),
+  readModel('giftLid'),
   readModel('pine'),
   readModel('fir'),
   readModel('boulder'),
   readModel('chalet'),
+  readModel('pier'),
   readModel('lamp'),
   readModel('qqxin'),
   readModel('snowman'),
-]).then(([santa, reindeer, pine, fir, boulder, chalet, lamp, qqxin, snowman]) => {
+]).then(([santa, reindeer, sleighModel, giftBase, giftLid, pine, fir, boulder, chalet, pier, lamp, qqxin, snowman]) => {
+  prepareScultaSleigh(sleighModel);
+  swapGiftGeometry(dropped, giftBase, giftLid, 1.04, purple, satin);
+  for (const bg of baseGifts) {
+    swapGiftGeometry(bg, giftBase, giftLid, bg.size, bg.mat, bg.rib);
+  }
   prepareDriver(santa);
   prepareReindeer(reindeer);
   prepareScultaForest(pine, fir);
   prepareScultaBoulders(boulder);
   prepareScultaVillage(chalet);
+  prepareScultaPiers(pier);
   prepareScultaLamps(lamp);
   prepareQQxin(qqxin);
   prepareSnowman(snowman);
+  assetsReady = true;
+  if (sealCta) sealCta.textContent = '点击开启惊喜';
   resize();
   window.preview.ready = true;
   if (introOpened) syncAudio();
