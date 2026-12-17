@@ -23,6 +23,22 @@ const giftBadge = document.querySelector('#gift-badge');
 const giftTitle = document.querySelector('#gift-title');
 const giftBody = document.querySelector('#gift-body');
 const giftClose = document.querySelector('#gift-close');
+const knockRipple = document.querySelector('#knock-ripple');
+const chibiBubble = document.querySelector('#chibi-bubble');
+let bubbleTimer;
+function showChibiBubble(text, ms = 2600) {
+  if (!chibiBubble) return;
+  chibiBubble.textContent = text;
+  chibiBubble.classList.add('show');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => chibiBubble.classList.remove('show'), ms);
+}
+function triggerKnockRipple() {
+  if (!knockRipple) return;
+  knockRipple.classList.remove('active');
+  void knockRipple.offsetWidth;
+  knockRipple.classList.add('active');
+}
 
 const audio = new Audio('./winter-score.mp3');
 audio.preload = 'metadata';
@@ -1864,8 +1880,27 @@ const qqxinHitMesh = new T.Mesh(
 qqxinHitMesh.position.y = 0.95;
 qqxinGroup.add(qqxinHitMesh);
 let qqxinEyes = [];
+let qqxinArmParts = [];
 let qqxinJumpTime = -99;
 let qqxinHovered = false;
+let knock1Fired = false, knock2Fired = false, snowmanGreetFired = false;
+let qqxinLookYaw = 0;
+let qqxinLookPitch = 0;
+let qqxinReactUntil = -99;
+let qqxinTargetYaw = 0;
+let qqxinTargetPitch = 0;
+
+function reactQQxinTo(worldPos, nowSec, doHop = false, bubbleText = '') {
+  const dx = worldPos.x - qqxinGroup.position.x;
+  const dz = worldPos.z - qqxinGroup.position.z;
+  const dy = worldPos.y - (qqxinGroup.position.y + 1.2);
+  const horiz = Math.max(0.5, Math.hypot(dx, dz));
+  qqxinTargetYaw = Math.atan2(dx, dz);
+  qqxinTargetPitch = clamp(Math.atan2(dy, horiz) * 0.6) * -0.45;
+  qqxinReactUntil = nowSec + 2.8;
+  if (doHop) qqxinJumpTime = nowSec;
+  if (bubbleText) showChibiBubble(bubbleText, 2400);
+}
 
 function prepareQQxin(model) {
   const bounds = new T.Box3().setFromObject(model);
@@ -1873,25 +1908,26 @@ function prepareQQxin(model) {
   model.scale.setScalar(scale);
   model.position.y = -bounds.min.y * scale;
   qqxinEyes = [];
+  qqxinArmParts = [];
   model.traverse(node => {
     if (!node.isMesh) return;
     const name = (node.name + ' ' + (node.material?.name || '')).toLowerCase();
     if (name.includes('eye')) {
+      // Re-center eye geometry around its own bounding box so scale.y blinks cleanly in place!
+      node.geometry = node.geometry.clone();
+      node.geometry.computeBoundingBox();
+      const ec = node.geometry.boundingBox.getCenter(V(0, 0, 0));
+      node.geometry.translate(-ec.x, -ec.y, -ec.z);
+      node.position.add(ec);
       qqxinEyes.push(node);
+    }
+    if (name.includes('arm_r')) {
+      qqxinArmParts.push({ node, basePos: node.position.clone() });
     }
     if (node.material && name.includes('hair')) {
       node.material = node.material.clone();
-      node.material.roughness = 0.26;
-      node.material.metalness = 0.14;
-    } else if (node.material && name.includes('skirt')) {
-      node.material = node.material.clone();
-      node.material.color.set('#b89b8a');
-    } else if (node.material && name.includes('boot_cream')) {
-      node.material = node.material.clone();
-      node.material.color.set('#a8826b');
-    } else if (node.material && name.includes('skin')) {
-      node.material = node.material.clone();
-      node.material.color.set('#fbd8cc');
+      node.material.roughness = 0.34;
+      node.material.metalness = 0.08;
     }
   });
   qqxinGroup.add(model);
@@ -2068,6 +2104,9 @@ function spawnWishLantern(at, nowSec) {
   item.g.position.copy(item.origin);
   item.g.scale.setScalar(0.01);
   item.g.visible = true;
+  if (elapsed >= duration && nowSec > 31.4) {
+    reactQQxinTo(V(at.x, at.y + 3.5, at.z), nowSec, false, '星愿灯飞向极光啦 ✨');
+  }
 }
 
 // Background Multi-Shape 3D Stardust Fireworks (Chrysanthemum, Dual Ring & Romantic Heart!)
@@ -2179,6 +2218,9 @@ function launchFirework(nowSec, forcedHeart = false) {
   fwGeo.attributes.tint.needsUpdate = true;
   fwGeo.attributes.size.needsUpdate = true;
   fwGeo.attributes.kind.needsUpdate = true;
+  if (nowSec > 31.5 && qqxinGroup.visible) {
+    reactQQxinTo(b.apex, nowSec, false, forcedHeart ? '哇，好浪漫的爱心烟花 ❤' : '');
+  }
 }
 
 function updateFireworks(t) {
@@ -2289,6 +2331,7 @@ function openGiftCard(gift) {
   gift.g.getWorldPosition(wp);
   wp.y += gift.size * 0.85;
   sparkle = { at: wp, time: currentTime() };
+  reactQQxinTo(wp, currentTime(), true);
 }
 function closeGiftCard() {
   giftModal.classList.remove('open');
@@ -2854,31 +2897,112 @@ function render(t) {
     }
   }
 
-  // QQxin Chibi figure pop-in, lively beat sway, natural blinking & happy click spin-jump!
-  const qPopU = clamp((t - 26.25) / 1.15);
-  const qPop = qPopU > 0 ? easeOutBack(qPopU) : 0;
-  qqxinGroup.visible = qPop > 0.005;
-  if (qqxinGroup.visible) {
-    const jumpAge = t - qqxinJumpTime;
-    const jumping = jumpAge >= 0 && jumpAge < 0.95;
-    const jumpArc = jumping ? Math.sin((jumpAge / 0.95) * Math.PI) * 0.58 : 0;
-    const jumpSpin = jumping ? ease(0, 0.95, jumpAge) * tau : 0;
-    const sway = reduced.matches ? 0 : Math.sin(t * 2.1) * 0.045 * (1 + beatEnergy * 0.7);
-    const bob = reduced.matches ? 0 : Math.abs(Math.sin(t * 2.1)) * 0.032 + beatEnergy * 0.04;
-    const hoverBoost = qqxinHovered && elapsed >= duration ? 1.06 : 1.0;
-    qqxinGroup.scale.setScalar(qPop * hoverBoost);
-    qqxinGroup.position.set(
-      center.x - 3.35 * Math.cos(viewerAngle * 0.35) + 2.15 * Math.sin(viewerAngle * 0.35),
-      -0.04 + bob + jumpArc,
-      center.z - 3.35 * Math.sin(viewerAngle * 0.35) + 2.15 * Math.cos(viewerAngle * 0.35)
-    );
-    qqxinGroup.rotation.set(0, 0.36 - viewerAngle * 0.35 + jumpSpin, sway);
-    qqxinLight.intensity = qPop * (1.25 + beatEnergy * 0.45);
-    qqxinLight.position.set(qqxinGroup.position.x + 0.35, 1.8, qqxinGroup.position.z + 1.35);
+  // QQxin Chibi entrance: peek from bottom of screen -> knock twice on glass -> leap into winter scene -> interact with world!
+  const peekStart = 27.2;
+  const knock1At = 28.55;
+  const knock2At = 29.25;
+  const leapStart = 30.25;
+  const leapEnd = 31.35;
 
-    // Natural periodic blinking every ~3.8s
-    const blinkCycle = t % 3.8;
-    const blinkAmt = blinkCycle > 3.62 ? Math.sin(((blinkCycle - 3.62) / 0.18) * Math.PI) : 0;
+  const homeX = center.x - 3.35 * Math.cos(viewerAngle * 0.35) + 2.15 * Math.sin(viewerAngle * 0.35);
+  const homeZ = center.z - 3.35 * Math.sin(viewerAngle * 0.35) + 2.15 * Math.cos(viewerAngle * 0.35);
+  const homePos = V(homeX, -0.04, homeZ);
+
+  let qqxinCloseupBlend = 0;
+  qqxinGroup.visible = t >= peekStart;
+  if (qqxinGroup.visible) {
+    // Compute close-up screen-bottom anchor directly in front of the camera
+    const camFwd = V(0, 0, -1).applyQuaternion(camera.quaternion);
+    const camRight = V(1, 0, 0).applyQuaternion(camera.quaternion);
+    const camUp = V(0, 1, 0).applyQuaternion(camera.quaternion);
+    const peekDist = 3.15;
+    const screenAnchor = camera.position.clone()
+      .addScaledVector(camFwd, peekDist)
+      .addScaledVector(camRight, narrow() ? 0.0 : -0.32)
+      .addScaledVector(camUp, -1.62);
+
+    if (t < leapStart) {
+      // Phase A: Peek up from beneath the bottom edge of the screen & knock twice on the glass!
+      const rise = ease(peekStart, 28.35, t);
+      qqxinCloseupBlend = rise;
+      const k1 = Math.exp(-Math.pow((t - knock1At) / 0.14, 2));
+      const k2 = Math.exp(-Math.pow((t - knock2At) / 0.14, 2));
+      const knockPulse = Math.max(k1, k2);
+      if (t >= knock1At && !knock1Fired && !manual) {
+        knock1Fired = true;
+        triggerKnockRipple();
+        showChibiBubble('咚咚~ 圣诞快乐呀 ❄', 2800);
+        sparkle = { at: screenAnchor.clone().addScaledVector(camUp, 1.05).addScaledVector(camRight, 0.25), time: t };
+      }
+      if (t >= knock2At && !knock2Fired && !manual) {
+        knock2Fired = true;
+        triggerKnockRipple();
+      }
+      const pos = screenAnchor.clone()
+        .addScaledVector(camUp, lerp(-1.25, 0.0, rise) + Math.sin(t * 4.5) * 0.025)
+        .addScaledVector(camFwd, -knockPulse * 0.18);
+      qqxinGroup.position.copy(pos);
+      qqxinGroup.scale.setScalar(0.88);
+      qqxinGroup.lookAt(camera.position);
+      qqxinGroup.rotateZ(Math.sin(t * 2.8) * 0.075);
+      qqxinGroup.rotateX(knockPulse * 0.12);
+      // Animate right knocking/waving arm
+      const wave = t > 29.55 ? Math.sin((t - 29.55) * 14) * 0.06 : 0;
+      for (const ap of qqxinArmParts) {
+        ap.node.position.set(ap.basePos.x + wave, ap.basePos.y + knockPulse * 0.04, ap.basePos.z + knockPulse * 0.14);
+      }
+      qqxinLight.intensity = rise * 2.2;
+      qqxinLight.position.copy(camera.position).addScaledVector(camFwd, 1.2).addScaledVector(camUp, 0.5);
+    } else if (t < leapEnd) {
+      // Phase B: Graceful parabolic spin-leap from screen glass into the snowy lake beside the tree!
+      const u = clamp((t - leapStart) / (leapEnd - leapStart));
+      const eu = ease(0, 1, u);
+      qqxinCloseupBlend = 1 - eu;
+      const pos = screenAnchor.clone().lerp(homePos, eu);
+      pos.y += Math.sin(u * Math.PI) * 2.1;
+      qqxinGroup.position.copy(pos);
+      qqxinGroup.scale.setScalar(lerp(0.88, 1.0, eu));
+      qqxinGroup.rotation.set(0, 0.36 - viewerAngle * 0.35 + (1 - eu) * tau, Math.sin(u * Math.PI) * 0.15);
+      for (const ap of qqxinArmParts) ap.node.position.copy(ap.basePos);
+      qqxinLight.intensity = lerp(2.2, 1.35, eu);
+      qqxinLight.position.set(pos.x + 0.35, pos.y + 1.8, pos.z + 1.35);
+    } else {
+      // Phase C: Settled beside the Christmas tree — dances with beat, greets snowman, watches fireworks & lanterns!
+      if (t >= snowmanSummonStart + 0.25 && !snowmanGreetFired && !manual) {
+        snowmanGreetFired = true;
+        reactQQxinTo(snowmanGroup.position, t, true, '哇，变出一只雪人啦 ⛄');
+      }
+      const jumpAge = t - qqxinJumpTime;
+      const jumping = jumpAge >= 0 && jumpAge < 0.95;
+      const jumpArc = jumping ? Math.sin((jumpAge / 0.95) * Math.PI) * 0.58 : 0;
+      const jumpSpin = jumping ? ease(0, 0.95, jumpAge) * tau : 0;
+      const reacting = t < qqxinReactUntil;
+      const sway = reduced.matches ? 0 : Math.sin(t * (reacting ? 4.2 : 2.1)) * 0.048 * (1 + beatEnergy * 0.7);
+      const bob = reduced.matches ? 0 : Math.abs(Math.sin(t * 2.1)) * 0.032 + beatEnergy * 0.04;
+      const hoverBoost = qqxinHovered && elapsed >= duration ? 1.06 : 1.0;
+
+      const baseYaw = 0.36 - viewerAngle * 0.35;
+      const desiredYaw = reacting ? qqxinTargetYaw : baseYaw;
+      const desiredPitch = reacting ? qqxinTargetPitch : 0;
+      qqxinLookYaw = lerp(qqxinLookYaw, desiredYaw, 0.08);
+      qqxinLookPitch = lerp(qqxinLookPitch, desiredPitch, 0.08);
+
+      qqxinGroup.scale.setScalar(hoverBoost);
+      qqxinGroup.position.set(homePos.x, homePos.y + bob + jumpArc, homePos.z);
+      qqxinGroup.rotation.set(qqxinLookPitch, qqxinLookYaw + jumpSpin, sway);
+
+      // Lively subtle waving when reacting to snowman / fireworks / gifts
+      const reactWave = reacting ? Math.sin(t * 12) * 0.045 : Math.sin(t * 2.2) * 0.015;
+      for (const ap of qqxinArmParts) {
+        ap.node.position.set(ap.basePos.x + reactWave, ap.basePos.y + Math.abs(reactWave) * 0.5, ap.basePos.z);
+      }
+      qqxinLight.intensity = 1.35 + beatEnergy * 0.45;
+      qqxinLight.position.set(homePos.x + 0.35, 1.8, homePos.z + 1.35);
+    }
+
+    // Natural periodic blinking every ~3.6s
+    const blinkCycle = t % 3.6;
+    const blinkAmt = blinkCycle > 3.42 ? Math.sin(((blinkCycle - 3.42) / 0.18) * Math.PI) : 0;
     const eyeScaleY = Math.max(0.08, 1 - blinkAmt * 0.92);
     for (const eye of qqxinEyes) {
       eye.scale.y = eyeScaleY;
@@ -3179,7 +3303,7 @@ function render(t) {
     return shine * (0.12 + starPulse * 0.12 + 0.04 * Math.sin(t * 3.4 + i));
   }, starTopper.visible);
 
-  // Dynamic cinematic Depth-of-Field auto-focus tracking (sleigh -> hero gift -> Christmas tree)
+  // Dynamic cinematic Depth-of-Field auto-focus tracking (sleigh -> hero gift -> close-up QQxin knock -> Christmas tree)
   if (bokehPass) {
     const shipDist = camera.position.distanceTo(ship);
     const boxDist = camera.position.distanceTo(dropped.g.position);
@@ -3187,10 +3311,11 @@ function render(t) {
     const treeDist = camera.position.distanceTo(treeFocusPos);
     const toBox = ease(dropTime, 8.3, t);
     const toTree = ease(burstTime, 25.5, t);
-    const focusDist = lerp(lerp(shipDist, boxDist, toBox), treeDist, toTree);
+    let focusDist = lerp(lerp(shipDist, boxDist, toBox), treeDist, toTree);
+    focusDist = lerp(focusDist, 3.15, qqxinCloseupBlend);
     bokehPass.uniforms['focus'].value = Math.max(2.5, focusDist);
-    bokehPass.uniforms['aperture'].value = lerp(0.00032, 0.00022, toTree);
-    bokehPass.uniforms['maxblur'].value = lerp(0.0074, 0.0052, toTree);
+    bokehPass.uniforms['aperture'].value = lerp(lerp(0.00032, 0.00022, toTree), 0.00036, qqxinCloseupBlend);
+    bokehPass.uniforms['maxblur'].value = lerp(lerp(0.0074, 0.0052, toTree), 0.0068, qqxinCloseupBlend);
   }
 
   // Subtle dynamic bloom boost on burst & runner arrival
@@ -3351,6 +3476,11 @@ play.onclick = () => {
   sparkle = undefined;
   ambientActive = false;
   ambient.currentTime = 0;
+  knock1Fired = false;
+  knock2Fired = false;
+  snowmanGreetFired = false;
+  qqxinReactUntil = -99;
+  if (chibiBubble) chibiBubble.classList.remove('show');
   closeGiftCard();
   for (const bg of baseGifts) { bg.opened = false; bg.openProgress = 0; }
   for (const l of lanternPool) { l.active = false; l.g.visible = false; }
