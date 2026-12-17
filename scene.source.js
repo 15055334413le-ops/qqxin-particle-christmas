@@ -719,6 +719,7 @@ for (let i = 0; i < 240; i++) {
   tryAddPine(x, z, 1.05, 2.15, slopeLift);
 }
 
+const forestSnowMats = [];
 function instantiateScultaGroup(srcScene, configs, allowTilt = false) {
   srcScene.updateMatrixWorld(true);
   const parts = [];
@@ -730,6 +731,7 @@ function instantiateScultaGroup(srcScene, configs, allowTilt = false) {
     if (mat.color && (mat.color.r + mat.color.g + mat.color.b) > 1.45) {
       mat.emissive = new T.Color('#1a2a4e');
       mat.emissiveIntensity = 0.12;
+      forestSnowMats.push(mat);
     }
     parts.push({ geo, mat });
   });
@@ -1446,6 +1448,7 @@ const floorMat = new T.ShaderMaterial({
     shipGlow: { value: 0 },
     boxShadow: { value: 0 },
     boxHalo: { value: 0 },
+    snowCover: { value: 0 },
     box: { value: V(0, 0, 0) },
     ship: { value: V(0, 0, 0) },
   },
@@ -1453,7 +1456,7 @@ const floorMat = new T.ShaderMaterial({
   fragmentShader: `
     varying vec3 p;
     uniform vec3 ship, box;
-    uniform float time, glow, treeGlow, lampGlow, shipGlow, boxShadow, boxHalo;
+    uniform float time, glow, treeGlow, lampGlow, shipGlow, boxShadow, boxHalo, snowCover;
     float hash(vec2 n) { return fract(sin(dot(n, vec2(37.12, 67.76))) * 43758.5453); }
     void main() {
       float r = length(p.xz);
@@ -1501,7 +1504,10 @@ const floorMat = new T.ShaderMaterial({
       c += vec3(0.10, 0.16, 0.34) * ice * fresnel + vec3(0.28, 0.15, 0.11) * shipLight + vec3(0.45, 0.30, 0.62) * pulse;
       c += vec3(0.14, 0.18, 0.42) * underside + vec3(0.28, 0.28, 0.56) * detail;
       c += vec3(0.52, 0.58, 0.90) * baseHalo;
-      c += vec3(0.92, 0.96, 1.0) * glitter * (0.55 + treeGlow * 0.85);
+      // Deepened winter frost & snow dusting across the frozen lake after radial snow wave
+      float frostDust = (0.45 + 0.55 * sin(p.x * 0.55 + sin(p.z * 0.42) * 1.4)) * exp(-r * 0.045);
+      c += vec3(0.24, 0.30, 0.46) * frostDust * snowCover;
+      c += vec3(0.92, 0.96, 1.0) * glitter * (0.55 + treeGlow * 0.85 + snowCover * 1.35);
       c *= 1.0 - contact * 0.62 - sleighShadow;
 
       float alpha = (0.64 + fresnel * 0.22 + reflected * 0.16 + reflection * 0.14 + contact * 0.24) * exp(-r * 0.032) * (1.0 - smoothstep(16.0, 38.0, r));
@@ -1890,6 +1896,106 @@ function prepareQQxin(model) {
   });
   qqxinGroup.add(model);
 }
+
+// ============================================================
+// 5.45. POST-FINALE WINTER MAGIC: RADIAL SNOW WAVE, SNOW DEEPENING & SPIRAL SNOWMAN SUMMON
+// ============================================================
+const snowWaveStart = 31.15;
+const snowDeepenStart = 32.1;
+const snowDeepenEnd = 35.1;
+const spiralStart = 34.7;
+const snowmanSummonStart = 36.5;
+const snowmanBaseOffset = V(1.75, -0.04, 2.55);
+
+const snowmanGroup = group(scene, center.x + snowmanBaseOffset.x, -0.04, center.z + snowmanBaseOffset.z);
+snowmanGroup.rotation.y = -0.42;
+snowmanGroup.visible = false;
+const snowmanLight = new T.PointLight('#dff0ff', 0, 4.8, 1.8);
+snowmanLight.position.set(center.x + 3.6, 1.8, center.z + 3.2);
+scene.add(snowmanLight);
+const snowmanHitMesh = new T.Mesh(
+  new T.CapsuleGeometry(0.52, 0.95, 6, 10),
+  new T.MeshBasicMaterial({ visible: false })
+);
+snowmanHitMesh.position.y = 0.95;
+snowmanGroup.add(snowmanHitMesh);
+let snowmanJumpTime = -99;
+let snowmanHovered = false;
+
+function prepareSnowman(model) {
+  const bounds = new T.Box3().setFromObject(model);
+  const scale = 1.92 / Math.max(0.1, bounds.max.y - bounds.min.y);
+  model.scale.setScalar(scale);
+  model.position.y = -bounds.min.y * scale;
+  snowmanGroup.add(model);
+}
+
+// Expanding crystalline snow wave rings radiating out from the Christmas tree center
+const snowWaveRingA = mesh(scene, new T.TorusGeometry(1, 0.025, 8, 120), new T.MeshBasicMaterial({
+  color: '#e5f3ff',
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+}), center.x, 0.08, center.z);
+snowWaveRingA.rotation.x = -Math.PI * 0.5;
+snowWaveRingA.visible = false;
+
+const snowWaveRingB = mesh(scene, new T.TorusGeometry(1, 0.016, 8, 120), new T.MeshBasicMaterial({
+  color: '#b8dcff',
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+}), center.x, 0.14, center.z);
+snowWaveRingB.rotation.x = -Math.PI * 0.5;
+snowWaveRingB.visible = false;
+
+// 850 radial crystalline snowflakes bursting outward from the Christmas tree
+const radialSnowBurst = particleCloud(Array.from({ length: 850 }, (_, i) => ({
+  angle: (i / 850) * tau + (random() - 0.5) * 0.14,
+  speed: 4.5 + random() * 11.5,
+  y0: 0.4 + random() * 5.8,
+  lift: (random() - 0.32) * 2.2,
+  delay: random() * 0.72,
+  phase: random() * tau,
+  size: 0.11 + random() * 0.22,
+  color: i % 4 === 0 ? 0 : 4,
+  kind: 0.9,
+})), 'snow');
+
+// 650 extra deepened winter snowstorm flakes that fade in as the winter snow element intensifies
+const deepSnow = particleCloud(Array.from({ length: 650 }, () => ({
+  x: (random() - 0.5) * 46,
+  z: (random() - 0.5) * 46,
+  y: random() * 22,
+  phase: random() * tau,
+  drift: 0.5 + random() * 0.9,
+  size: 0.13 + random() * 0.22,
+  color: 4,
+  kind: 0.92,
+})), 'snow');
+
+// 4 intertwined spiraling columns of upward snowflakes summoning the 3D Snowman!
+const snowmanSpiral = particleCloud(Array.from({ length: 420 }, (_, i) => ({
+  strand: i % 4,
+  u: (Math.floor(i / 4)) / 105,
+  phase: random() * tau,
+  jitter: (random() - 0.5) * 0.16,
+  size: 0.10 + random() * 0.19,
+  color: i % 3 === 0 ? 0 : 4,
+  kind: i % 2 === 0 ? 0.95 : 0.6,
+})), 'snow');
+
+const spiralBaseRing = mesh(scene, new T.TorusGeometry(0.95, 0.014, 8, 72), new T.MeshBasicMaterial({
+  color: '#d8eeff',
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+}), center.x + snowmanBaseOffset.x, 0.04, center.z + snowmanBaseOffset.z);
+spiralBaseRing.rotation.x = -Math.PI * 0.5;
+spiralBaseRing.visible = false;
 
 // ============================================================
 // 5.5. SKY WISH LANTERNS (CLICK SKY TO RELEASE) & 3D STARDUST FIREWORKS
@@ -2964,6 +3070,105 @@ function render(t) {
   starFlare.scale.setScalar(shine * (0.88 + 0.55 * starPulse));
   starFlare.material.opacity = 0.16 + 0.28 * starPulse;
 
+  // Post-finale 3-act Winter Magic:
+  // Act 1 (31.15s -> 34.5s): Radial snowflake wave expanding from the Christmas tree center
+  const swAge = t - snowWaveStart;
+  snowWaveRingA.visible = swAge >= 0 && swAge < 3.1;
+  if (snowWaveRingA.visible) {
+    const u = swAge / 3.1;
+    snowWaveRingA.scale.setScalar(0.6 + Math.pow(u, 0.78) * 26.0);
+    snowWaveRingA.material.opacity = 0.85 * Math.sin(u * Math.PI) * (1 - u * 0.45);
+  }
+  const swAgeB = swAge - 0.32;
+  snowWaveRingB.visible = swAgeB >= 0 && swAgeB < 3.0;
+  if (snowWaveRingB.visible) {
+    const u = swAgeB / 3.0;
+    snowWaveRingB.scale.setScalar(0.5 + Math.pow(u, 0.82) * 23.0);
+    snowWaveRingB.material.opacity = 0.65 * Math.sin(u * Math.PI) * (1 - u * 0.45);
+  }
+  radialSnowBurst.update((p, out) => {
+    const a = swAge - p.delay;
+    if (a <= 0 || a > 3.2) { out.set(0, 0, 0); return 0; }
+    const dist = (1 - Math.exp(-a * 1.15)) * p.speed * 1.9 + a * 2.2;
+    const ang = p.angle + a * 0.35;
+    out.set(
+      center.x + Math.cos(ang) * dist,
+      Math.max(0.08, p.y0 + p.lift * a + Math.sin(a * 3.2 + p.phase) * 0.35 - a * a * 0.14),
+      center.z + Math.sin(ang) * dist
+    );
+    return 1.05 * ease(0, 0.25, a) * (1 - ease(1.4, 3.2, a));
+  }, swAge >= 0 && swAge < 4.0);
+
+  // Act 2 (32.1s -> 35.1s): Deepen winter snow elements across lake, forest & sky
+  const snowDeepen = ease(snowDeepenStart, snowDeepenEnd, t);
+  floorMat.uniforms.snowCover.value = snowDeepen;
+  for (const fm of forestSnowMats) {
+    fm.emissiveIntensity = 0.12 + snowDeepen * 0.24;
+  }
+  deepSnow.update((p, out) => {
+    out.set(
+      p.x + Math.sin(t * 0.52 * p.drift + p.phase) * 1.25,
+      ((p.y - t * (0.34 + p.size * 2.6)) % 22 + 22) % 22,
+      p.z + Math.cos(t * 0.44 * p.drift + p.phase) * 0.65
+    );
+    return snowDeepen * (0.38 + p.size * 1.45);
+  }, snowDeepen > 0.005);
+
+  // Act 3 (34.7s -> 38.6s): 4 intertwined spiraling columns of upward snowflakes summoning the 3D Snowman!
+  const smX = center.x + snowmanBaseOffset.x * Math.cos(viewerAngle * 0.35) + snowmanBaseOffset.z * Math.sin(viewerAngle * 0.35);
+  const smZ = center.z - snowmanBaseOffset.x * Math.sin(viewerAngle * 0.35) + snowmanBaseOffset.z * Math.cos(viewerAngle * 0.35);
+  const spAge = t - spiralStart;
+  const spActive = spAge >= 0 && spAge < 4.3;
+  spiralBaseRing.visible = spActive;
+  if (spActive) {
+    const spEnv = ease(0, 0.55, spAge) * (1 - ease(3.1, 4.3, spAge));
+    spiralBaseRing.position.set(smX, 0.04, smZ);
+    spiralBaseRing.rotation.z = t * 1.8;
+    spiralBaseRing.scale.setScalar(0.5 + 0.65 * ease(0, 1.2, spAge));
+    spiralBaseRing.material.opacity = spEnv * 0.72;
+  }
+  snowmanSpiral.update((p, out) => {
+    if (!spActive) { out.set(0, 0, 0); return 0; }
+    const progress = clamp((spAge - p.u * 1.45) / 2.25);
+    if (progress <= 0 || progress >= 1) { out.set(0, 0, 0); return 0; }
+    const converge = ease(1.65, 2.75, spAge);
+    const baseRad = lerp(1.15 * (1 - progress * 0.55), 0.18 + 0.35 * (1 - progress), converge);
+    const angle = p.strand * (tau / 4) + progress * tau * 2.8 + t * 3.6 + p.jitter;
+    const h = progress * 2.75 + Math.sin(p.phase + t * 4) * 0.08;
+    out.set(
+      smX + Math.cos(angle) * (baseRad + p.jitter * 0.5),
+      Math.max(0.05, h),
+      smZ + Math.sin(angle) * (baseRad + p.jitter * 0.5)
+    );
+    const fadeIn = ease(0, 0.16, progress);
+    const fadeOut = 1 - ease(0.75, 1.0, progress);
+    const globalOut = 1 - ease(3.0, 4.3, spAge);
+    return 1.15 * fadeIn * fadeOut * globalOut;
+  }, spActive);
+
+  // 3D Snowman materializes from the swirling snowflakes!
+  const smPopU = clamp((t - snowmanSummonStart) / 1.35);
+  const smPop = smPopU > 0 ? easeOutBack(smPopU) : 0;
+  snowmanGroup.visible = smPop > 0.005;
+  if (snowmanGroup.visible) {
+    const jAge = t - snowmanJumpTime;
+    const jumping = jAge >= 0 && jAge < 0.9;
+    const jumpArc = jumping ? Math.sin((jAge / 0.9) * Math.PI) * 0.52 : 0;
+    const jumpSpin = jumping ? ease(0, 0.9, jAge) * tau : 0;
+    const summonSpin = (1 - ease(0, 1.0, smPopU)) * Math.PI * 1.5;
+    const sway = reduced.matches ? 0 : Math.sin(t * 2.0 + 1.2) * 0.055 * (1 + beatEnergy * 0.65);
+    const bob = reduced.matches ? 0 : Math.abs(Math.sin(t * 2.0 + 1.2)) * 0.025 + beatEnergy * 0.035;
+    const hoverBoost = snowmanHovered && elapsed >= duration ? 1.07 : 1.0;
+    snowmanGroup.scale.setScalar(smPop * hoverBoost);
+    snowmanGroup.position.set(smX, -0.04 + bob + jumpArc, smZ);
+    snowmanGroup.rotation.set(0, -0.42 - viewerAngle * 0.35 + summonSpin + jumpSpin, sway);
+    snowmanLight.intensity = smPop * (1.35 + beatEnergy * 0.5) + (spActive ? 1.4 : 0);
+    snowmanLight.position.set(smX - 0.35, 1.8, smZ + 1.35);
+  } else {
+    snowmanLight.intensity = spActive ? 1.8 * ease(0, 0.8, spAge) : 0;
+    snowmanLight.position.set(smX, 1.4, smZ + 1.1);
+  }
+
   updateFireworks(t);
   updateLanterns(t);
 
@@ -3035,9 +3240,11 @@ renderer.domElement.addEventListener('pointermove', event => {
       ray.setFromCamera({ x: event.clientX / innerWidth * 2 - 1, y: 1 - event.clientY / innerHeight * 2 }, camera);
       const qHits = ray.intersectObject(qqxinHitMesh, false);
       qqxinHovered = qHits.length > 0;
-      const hits = qqxinHovered ? [] : ray.intersectObjects(baseGiftHitTargets, false);
+      const smHits = (!qqxinHovered && snowmanGroup.visible) ? ray.intersectObject(snowmanHitMesh, false) : [];
+      snowmanHovered = smHits.length > 0;
+      const hits = (qqxinHovered || snowmanHovered) ? [] : ray.intersectObjects(baseGiftHitTargets, false);
       hoveredGiftIndex = hits.length ? hits[0].object.userData.giftIndex : -1;
-      renderer.domElement.style.cursor = (qqxinHovered || hoveredGiftIndex >= 0) ? 'pointer' : '';
+      renderer.domElement.style.cursor = (qqxinHovered || snowmanHovered || hoveredGiftIndex >= 0) ? 'pointer' : '';
     }
     return;
   }
@@ -3067,6 +3274,20 @@ renderer.domElement.addEventListener('pointerup', event => {
     giftBadge.textContent = '✦ 专属主角 · QQ 馨 ✦';
     giftTitle.textContent = '圣诞快乐，可爱的 QQ 馨';
     giftBody.textContent = '你就是这个冬夜里最闪闪发光的小主角！愿黑长直微风吹拂的每一天，都有星光、烟花和满怀的好运一直陪着你。';
+    giftModal.classList.add('open');
+    return;
+  }
+  // 0.5. Check if clicking the summoned 3D Snowman
+  if (snowmanGroup.visible && ray.intersectObject(snowmanHitMesh, false).length) {
+    const nowSec = currentTime();
+    snowmanJumpTime = nowSec;
+    const wp = V(0, 0, 0);
+    snowmanGroup.getWorldPosition(wp);
+    wp.y += 1.5;
+    sparkle = { at: wp, time: nowSec };
+    giftBadge.textContent = '✦ 冰雪小守护 · 圣诞雪人 ✦';
+    giftTitle.textContent = '由魔法雪花凝聚而成的雪人';
+    giftBody.textContent = '当整片冬夜的雪花为你旋转凝聚，我就诞生在圣诞树旁啦！这个冬天，我会一直守在这里，陪 QQ 馨看漫天雪落与星光烟花。';
     giftModal.classList.add('open');
     return;
   }
@@ -3103,7 +3324,7 @@ function resize() {
   const px = innerHeight * pr;
   skyStarMat.uniforms.pixels.value = px;
   fwMat.uniforms.pixels.value = px;
-  for (const c of [tree, needles, branchHalo, fragments, snow, dust, wake, hoofSparks, breathMist, dropTrail, lightRunner, touchStars, glimmer]) {
+  for (const c of [tree, needles, branchHalo, fragments, snow, deepSnow, radialSnowBurst, snowmanSpiral, dust, wake, hoofSparks, breathMist, dropTrail, lightRunner, touchStars, glimmer]) {
     c.mat.uniforms.pixels.value = px;
   }
   render(currentTime());
@@ -3255,7 +3476,8 @@ Promise.all([
   readModel('chalet'),
   readModel('lamp'),
   readModel('qqxin'),
-]).then(([santa, reindeer, pine, fir, boulder, chalet, lamp, qqxin]) => {
+  readModel('snowman'),
+]).then(([santa, reindeer, pine, fir, boulder, chalet, lamp, qqxin, snowman]) => {
   prepareDriver(santa);
   prepareReindeer(reindeer);
   prepareScultaForest(pine, fir);
@@ -3263,6 +3485,7 @@ Promise.all([
   prepareScultaVillage(chalet);
   prepareScultaLamps(lamp);
   prepareQQxin(qqxin);
+  prepareSnowman(snowman);
   resize();
   window.preview.ready = true;
   syncAudio();

@@ -1,0 +1,87 @@
+# Cute 3D Winter Snowman — Sculta-Pipe (Z-up, -Y facing front -> +Z in glTF)
+# Sculpted with plush 3-tier snowballs, red festive scarf, carrot nose, coal eyes/buttons, twig arms, and snowy top hat
+
+# Three stacked plump snowballs
+ball_bottom = sphere(0.46, segs=32, rings=20) | scale(1.04, 1.04, 0.90) | move(0, 0, 0.39)
+  | mat("snow_body_1", color=(0.94, 0.96, 1.0), roughness=0.68)
+
+ball_mid = sphere(0.35, segs=30, rings=18) | scale(1.02, 1.02, 0.92) | move(0, 0, 0.94)
+  | mat("snow_body_2", color=(0.95, 0.97, 1.0), roughness=0.66)
+
+ball_head = sphere(0.25, segs=28, rings=18, at=(0, 0, 1.38))
+  | mat("snow_head", color=(0.96, 0.98, 1.0), roughness=0.64)
+
+# Festive crimson scarf wrapped around neck + trailing scarf tail
+scarf_ring = torus(0.235, 0.058, segs=28, rings=12, at=(0, 0, 1.18))
+  | mat("scarf_red", color=(0.82, 0.16, 0.24), roughness=0.72)
+
+scarf_tail = tube([
+  (0.14, -0.20, 1.17),
+  (0.19, -0.27, 1.04),
+  (0.24, -0.30, 0.88),
+  (0.26, -0.28, 0.78),
+], r=0.044) | mat("scarf_tail", color=(0.82, 0.16, 0.24), roughness=0.72)
+
+scarf_stripe = torus(0.242, 0.016, segs=28, rings=8, at=(0, 0, 1.18))
+  | mat("scarf_gold", color=(0.96, 0.84, 0.56), roughness=0.55)
+
+# Carrot nose (-Y front)
+carrot = cone(0.042, 0.004, 0.20, segs=16) | rot(92, 0, 0) | move(0, -0.23, 1.38)
+  | mat("carrot_orange", color=(0.96, 0.44, 0.12), roughness=0.52)
+
+# Coal eyes, rosy winter cheeks & smiling coal pebble mouth
+eyes = [
+  sphere(0.030, segs=14, at=(-0.085, -0.224, 1.44)),
+  sphere(0.030, segs=14, at=(0.085, -0.224, 1.44)),
+] | mat("coal_eyes", color=(0.08, 0.08, 0.10), roughness=0.22)
+
+eye_glints = [
+  sphere(0.010, segs=10, at=(-0.077, -0.250, 1.450)),
+  sphere(0.010, segs=10, at=(0.093, -0.250, 1.450)),
+] | mat("eye_glints", color=(1.0, 1.0, 1.0), emissive=(1.0, 1.0, 1.0), emissive_strength=1.1)
+
+cheeks = [
+  sphere(0.032, segs=12) | scale(1.2, 0.35, 0.8) | move(-0.125, -0.205, 1.36),
+  sphere(0.032, segs=12) | scale(1.2, 0.35, 0.8) | move(0.125, -0.205, 1.36),
+] | mat("snowman_blush", color=(0.98, 0.66, 0.70), roughness=0.58)
+
+mouth_dots = [
+  sphere(0.014, segs=10, at=(-0.072, -0.226, 1.318)),
+  sphere(0.014, segs=10, at=(-0.036, -0.240, 1.304)),
+  sphere(0.014, segs=10, at=(0.000, -0.244, 1.300)),
+  sphere(0.014, segs=10, at=(0.036, -0.240, 1.304)),
+  sphere(0.014, segs=10, at=(0.072, -0.226, 1.318)),
+] | mat("coal_mouth", color=(0.09, 0.09, 0.11), roughness=0.35)
+
+# Three coal belly buttons
+buttons = [
+  sphere(0.028, segs=12, at=(0, -0.342, 1.02)),
+  sphere(0.028, segs=12, at=(0, -0.352, 0.90)),
+  sphere(0.028, segs=12, at=(0, -0.335, 0.78)),
+] | mat("coal_buttons", color=(0.10, 0.10, 0.12), roughness=0.32)
+
+# Cheerful raised wooden twig arms
+arm_l = [
+  tube([(-0.31, -0.02, 0.98), (-0.48, -0.06, 1.10), (-0.60, -0.10, 1.24)], r=0.020),
+  tube([(-0.52, -0.08, 1.14), (-0.58, -0.12, 1.29)], r=0.012),
+  tube([(-0.52, -0.08, 1.14), (-0.64, -0.09, 1.17)], r=0.012),
+] | mat("twig_l", color=(0.28, 0.17, 0.13), roughness=0.88)
+
+arm_r = [
+  tube([(0.31, -0.02, 0.98), (0.48, -0.06, 1.10), (0.60, -0.10, 1.24)], r=0.020),
+  tube([(0.52, -0.08, 1.14), (0.58, -0.12, 1.29)], r=0.012),
+  tube([(0.52, -0.08, 1.14), (0.64, -0.09, 1.17)], r=0.012),
+] | mat("twig_r", color=(0.28, 0.17, 0.13), roughness=0.88)
+
+# Jaunty tilted velvet top hat with crimson ribbon, gold buckle & snow dusting
+hat_brim = cyl(0.28, 0.036, segs=28) | rot(6, -12, 0) | move(0.03, 0.01, 1.59)
+  | mat("hat_black", color=(0.10, 0.10, 0.15), roughness=0.62)
+
+hat_crown = cone(0.185, 0.205, 0.29, segs=28) | rot(6, -12, 0) | move(0.06, 0.02, 1.74)
+  | mat("hat_crown", color=(0.11, 0.11, 0.16), roughness=0.60)
+
+hat_band = cyl(0.194, 0.055, segs=28) | rot(6, -12, 0) | move(0.04, 0.012, 1.635)
+  | mat("hat_band", color=(0.82, 0.16, 0.24), roughness=0.52)
+
+hat_snow = sphere(0.16, segs=20) | scale(1.15, 1.15, 0.34) | rot(6, -12, 0) | move(0.09, 0.03, 1.89)
+  | mat("hat_snow", color=(0.95, 0.97, 1.0), roughness=0.58)
