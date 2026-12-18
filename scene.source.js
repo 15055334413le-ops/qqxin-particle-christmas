@@ -2417,8 +2417,8 @@ function prepareQQxin(model) {
         node.material = node.material.clone();
         node.material.bumpMap = velvetBumpTex;
         node.material.bumpScale = 0.014;
-      } else if (name.includes('skin')) {
-        // Warm translucent Pixar-style skin subsurface tint so her face glows gently in cool winter light
+      } else if (name.includes('skin') || name.includes('hand')) {
+        // Warm translucent Pixar-style skin subsurface tint so her face & hands glow gently in cool winter light
         node.material = new T.MeshPhysicalMaterial({
           color: '#ffe0d4',
           emissive: '#3b1812',
@@ -2426,6 +2426,14 @@ function prepareQQxin(model) {
           roughness: 0.44,
           sheen: 0.45,
           sheenColor: new T.Color('#ffd6c8'),
+        });
+      } else if (name.includes('earring') || name.includes('silver')) {
+        node.material = new T.MeshStandardMaterial({
+          color: '#eef6ff',
+          emissive: '#b8d8ff',
+          emissiveIntensity: 0.45,
+          metalness: 0.95,
+          roughness: 0.10,
         });
       }
     }
@@ -2479,19 +2487,55 @@ function prepareSnowman(model) {
   model.traverse(node => {
     if (!node.isMesh || !node.material) return;
     const nm = (node.name + ' ' + (node.material.name || '')).toLowerCase();
-    node.material = node.material.clone();
     if (nm.includes('snow') || nm.includes('ball')) {
-      node.material.bumpMap = snowBumpTex;
-      node.material.bumpScale = 0.026;
-      node.material.roughness = 0.62;
-    } else if (nm.includes('scarf')) {
+      node.material = new T.MeshPhysicalMaterial({
+        color: '#f2f7ff',
+        roughness: 0.58,
+        metalness: 0.02,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.42,
+        sheen: 0.45,
+        sheenColor: new T.Color('#dceeff'),
+        bumpMap: snowBumpTex,
+        bumpScale: 0.026,
+      });
+    } else if (nm.includes('scarf') || nm.includes('mitten')) {
+      node.material = node.material.clone();
       node.material.bumpMap = knitBumpTex;
-      node.material.bumpScale = 0.020;
-    } else if (nm.includes('twig')) {
+      node.material.bumpScale = 0.022;
+    } else if (nm.includes('hat_black') || nm.includes('hat_crown') || nm.includes('hat_brim')) {
+      node.material = node.material.clone();
+      node.material.bumpMap = velvetBumpTex;
+      node.material.bumpScale = 0.014;
+      node.material.roughness = 0.54;
+    } else if (nm.includes('mini_lantern_glow')) {
+      node.material = new T.MeshStandardMaterial({
+        color: '#ffefc4',
+        emissive: '#ffb24a',
+        emissiveIntensity: 2.4,
+        roughness: 0.14,
+      });
+    } else if (nm.includes('twig') || nm.includes('arms') || nm.includes('brows')) {
+      node.material = node.material.clone();
       node.material.bumpMap = woodBumpTex;
       node.material.bumpScale = 0.025;
+    } else {
+      node.material = node.material.clone();
     }
   });
+  // Warm Christmas glow halo around the snowman's dangling mini lantern!
+  const lanternHalo = new T.Sprite(new T.SpriteMaterial({
+    map: glowMap,
+    color: '#ffbe62',
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+  }));
+  lanternHalo.position.set(-0.62 * scale, (0.96 - bounds.min.y) * scale, 0.12 * scale);
+  lanternHalo.scale.setScalar(0.72);
+  snowmanGroup.add(lanternHalo);
   snowmanGroup.add(model);
 }
 
