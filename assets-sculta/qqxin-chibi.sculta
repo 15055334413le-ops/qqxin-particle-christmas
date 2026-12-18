@@ -1,50 +1,50 @@
-# Nendoroid / Pop-Mart Grade Articulated Chibi QQxin v5 — Sculta-Pipe (Z-up, -Y front -> +Z glTF)
-# Refined 1:2.6 chibi proportions, smooth porcelain head (paired with 1024px painted anime face UV texture),
-# seamless inner hair volume + 14 sculpted flowing wavy strands + feathery parted air bangs + inward-curving cheek locks,
-# ribbed high mock-neck cutout sweater, beaded silver chain & crystal pendant, 20-pleat skirt with waist bow tails,
-# articulated slender limbs & pom-pom suede winter snow boots.
+# True Nendoroid-Grade Cute Chibi QQxin v6 — Sculta-Pipe (Z-up, -Y front -> +Z glTF)
+# Complete artistic redesign:
+# - Authentic Nendoroid adorable proportions (soft plump cheeks, short delicate chin, dainty body)
+# - Sculpted overlapping leaf-shaped anime bangs (ZERO comb-teeth!)
+# - Gracefully S-curved face-framing cheek locks + lush wavy scalloped back-hair cape (ZERO straight pipes!)
+# - Signature ribbed high mock-neck cutout sweater, silver chain & diamond pendant, 20-pleat tartan skirt & pom-pom snow boots
 
-# --- 1. SEPARATE LEFT & RIGHT POM-POM SUEDE SNOW BOOTS & SLENDER LEGS ---
+# --- 1. DAINTY POM-POM SUEDE SNOW BOOTS & LEGS ---
 boot_l = revolve([
-  (0.001, 0.00), (0.078, 0.00), (0.084, 0.042), (0.074, 0.115), (0.066, 0.215), (0.001, 0.215)
-], segs=40) | scale(0.92, 1.24, 1.0) | move(-0.094, -0.016, 0.0)
-  | mat("boot_camel_l", color=(0.66, 0.50, 0.40), roughness=0.72)
+  (0.001, 0.00), (0.076, 0.00), (0.082, 0.042), (0.072, 0.112), (0.064, 0.205), (0.001, 0.205)
+], segs=40) | scale(0.92, 1.24, 1.0) | move(-0.088, -0.014, 0.0)
+  | mat("boot_camel_l", color=(0.58, 0.42, 0.32), roughness=0.76)
 
 boot_r = revolve([
-  (0.001, 0.00), (0.078, 0.00), (0.084, 0.042), (0.074, 0.115), (0.066, 0.215), (0.001, 0.215)
-], segs=40) | scale(0.92, 1.24, 1.0) | move( 0.094, -0.016, 0.0)
-  | mat("boot_camel_r", color=(0.66, 0.50, 0.40), roughness=0.72)
+  (0.001, 0.00), (0.076, 0.00), (0.082, 0.042), (0.072, 0.112), (0.064, 0.205), (0.001, 0.205)
+], segs=40) | scale(0.92, 1.24, 1.0) | move( 0.088, -0.014, 0.0)
+  | mat("boot_camel_r", color=(0.58, 0.42, 0.32), roughness=0.76)
 
-boot_sole_l = cyl(0.083, 0.022, segs=36) | scale(0.94, 1.26, 1.0) | move(-0.094, -0.016, 0.011)
-  | mat("boot_sole_l", color=(0.95, 0.92, 0.88), roughness=0.78)
+boot_sole_l = cyl(0.081, 0.022, segs=36) | scale(0.94, 1.26, 1.0) | move(-0.088, -0.014, 0.011)
+  | mat("boot_sole_l", color=(0.88, 0.84, 0.78), roughness=0.80)
 
-boot_sole_r = cyl(0.083, 0.022, segs=36) | scale(0.94, 1.26, 1.0) | move( 0.094, -0.016, 0.011)
-  | mat("boot_sole_r", color=(0.95, 0.92, 0.88), roughness=0.78)
+boot_sole_r = cyl(0.081, 0.022, segs=36) | scale(0.94, 1.26, 1.0) | move( 0.088, -0.014, 0.011)
+  | mat("boot_sole_r", color=(0.88, 0.84, 0.78), roughness=0.80)
 
-boot_cuff_l = torus(0.068, 0.027, segs=36, rings=16, at=(-0.094, -0.010, 0.218))
-  | mat("fur_cuff_l", color=(0.985, 0.975, 0.965), roughness=0.88)
+boot_cuff_l = torus(0.066, 0.026, segs=36, rings=16, at=(-0.088, -0.008, 0.208))
+  | mat("fur_cuff_l", color=(0.94, 0.92, 0.89), roughness=0.90)
 
-boot_cuff_r = torus(0.068, 0.027, segs=36, rings=16, at=( 0.094, -0.010, 0.218))
-  | mat("fur_cuff_r", color=(0.985, 0.975, 0.965), roughness=0.88)
+boot_cuff_r = torus(0.066, 0.026, segs=36, rings=16, at=( 0.088, -0.008, 0.208))
+  | mat("fur_cuff_r", color=(0.94, 0.92, 0.89), roughness=0.90)
 
-# Cute twin fluffy pom-poms hanging on the outer side of each snow boot
 boot_bow_l = [
-  sphere(0.022, segs=16, at=(-0.172, -0.008, 0.174)),
-  sphere(0.022, segs=16, at=(-0.172, -0.044, 0.168)),
-] | mat("boot_bow_l", color=(0.98, 0.96, 0.94), roughness=0.86)
+  sphere(0.021, segs=16, at=(-0.162, -0.006, 0.168)),
+  sphere(0.021, segs=16, at=(-0.162, -0.040, 0.162)),
+] | mat("boot_bow_l", color=(0.95, 0.92, 0.89), roughness=0.88)
 
 boot_bow_r = [
-  sphere(0.022, segs=16, at=( 0.172, -0.008, 0.174)),
-  sphere(0.022, segs=16, at=( 0.172, -0.044, 0.168)),
-] | mat("boot_bow_r", color=(0.98, 0.96, 0.94), roughness=0.86)
+  sphere(0.021, segs=16, at=( 0.162, -0.006, 0.168)),
+  sphere(0.021, segs=16, at=( 0.162, -0.040, 0.162)),
+] | mat("boot_bow_r", color=(0.95, 0.92, 0.89), roughness=0.88)
 
-leg_l = cyl(0.041, 0.20, segs=32, at=(-0.094, 0.0, 0.315))
-  | mat("skin_leg_l", color=(0.99, 0.90, 0.86), roughness=0.44)
+leg_l = cyl(0.039, 0.19, segs=32, at=(-0.088, 0.0, 0.300))
+  | mat("skin_leg_l", color=(0.97, 0.86, 0.81), roughness=0.48)
 
-leg_r = cyl(0.041, 0.20, segs=32, at=( 0.094, 0.0, 0.315))
-  | mat("skin_leg_r", color=(0.99, 0.90, 0.86), roughness=0.44)
+leg_r = cyl(0.039, 0.19, segs=32, at=( 0.088, 0.0, 0.300))
+  | mat("skin_leg_r", color=(0.97, 0.86, 0.81), roughness=0.48)
 
-# --- 2. 20-PLEAT TAILORED WINTER A-LINE SKIRT + RIBBON WAIST BOW WITH TAILS ---
+# --- 2. 20-PLEAT WINTER TARTAN SKIRT + WAIST RIBBON BOW WITH TAILS ---
 def pleat_ring(n, r_out, r_in) = [
   (
     (r_out * (1 - (i % 2)) + r_in * (i % 2)) * cos(2 * pi * i / (2 * n)),
@@ -54,190 +54,173 @@ def pleat_ring(n, r_out, r_in) = [
 ]
 
 skirt = loft([
-  (0.32, pleat_ring(20, 0.278, 0.246)),
-  (0.42, pleat_ring(20, 0.240, 0.216)),
-  (0.51, pleat_ring(20, 0.194, 0.180)),
-  (0.58, pleat_ring(20, 0.162, 0.155)),
-], segs=48) | mat("skirt_taupe", color=(0.72, 0.61, 0.55), roughness=0.72)
+  (0.30, pleat_ring(20, 0.272, 0.242)),
+  (0.40, pleat_ring(20, 0.232, 0.210)),
+  (0.49, pleat_ring(20, 0.186, 0.172)),
+  (0.56, pleat_ring(20, 0.156, 0.148)),
+], segs=48) | mat("skirt_tartan", color=(0.56, 0.41, 0.34), roughness=0.76)
 
-waist_ribbon = torus(0.165, 0.016, segs=40, rings=14, at=(0, 0, 0.572))
-  | mat("waist_trim", color=(0.97, 0.95, 0.90), roughness=0.64)
+waist_ribbon = torus(0.159, 0.015, segs=40, rings=14, at=(0, 0, 0.554))
+  | mat("waist_trim", color=(0.76, 0.24, 0.28), roughness=0.62)
 
 waist_bow = [
-  sphere(0.032, segs=18) | scale(1.28, 0.52, 0.80) | rot(0, 0, -24) | move(-0.138, -0.138, 0.570),
-  sphere(0.032, segs=18) | scale(1.28, 0.52, 0.80) | rot(0, 0,  24) | move(-0.082, -0.160, 0.570),
-  sphere(0.017, segs=14, at=(-0.110, -0.154, 0.570)),
-  # Delicate trailing ribbon tails
-  tube([(-0.116, -0.156, 0.562), (-0.136, -0.172, 0.505), (-0.146, -0.186, 0.455)], r=0.0095),
-  tube([(-0.104, -0.158, 0.562), (-0.094, -0.182, 0.500), (-0.086, -0.198, 0.450)], r=0.0095),
-] | mat("waist_bow", color=(0.97, 0.95, 0.90), roughness=0.60)
+  sphere(0.030, segs=18) | scale(1.28, 0.50, 0.80) | rot(0, 0, -24) | move(-0.132, -0.132, 0.552),
+  sphere(0.030, segs=18) | scale(1.28, 0.50, 0.80) | rot(0, 0,  24) | move(-0.078, -0.154, 0.552),
+  sphere(0.016, segs=14, at=(-0.105, -0.148, 0.552)),
+  tube([(-0.111, -0.150, 0.544), (-0.130, -0.166, 0.488), (-0.138, -0.180, 0.440)], r=0.0085),
+  tube([(-0.099, -0.152, 0.544), (-0.090, -0.174, 0.485), (-0.082, -0.190, 0.436)], r=0.0085),
+] | mat("waist_bow", color=(0.76, 0.24, 0.28), roughness=0.58)
 
 # --- 3. SIGNATURE CREAM RIBBED CUTOUT MOCK-NECK SWEATER & LANTERN SLEEVES ---
 sweater_body = revolve([
-  (0.001, 0.56), (0.164, 0.56), (0.186, 0.64), (0.180, 0.73), (0.150, 0.795), (0.112, 0.825), (0.001, 0.825)
-], segs=52) | mat("sweater_cream", color=(0.97, 0.95, 0.88), roughness=0.74)
+  (0.001, 0.54), (0.158, 0.54), (0.178, 0.62), (0.172, 0.71), (0.144, 0.775), (0.108, 0.805), (0.001, 0.805)
+], segs=52) | mat("sweater_cream", color=(0.90, 0.86, 0.78), roughness=0.80)
 
 cutout_rim = tube([
-  (-0.108, -0.052, 0.844),
-  (-0.070, -0.142, 0.798),
-  ( 0.000, -0.164, 0.774),
-  ( 0.070, -0.142, 0.798),
-  ( 0.108, -0.052, 0.844),
-], r=0.014) | mat("sweater_rim", color=(0.96, 0.94, 0.86), roughness=0.72)
+  (-0.104, -0.050, 0.822),
+  (-0.068, -0.138, 0.778),
+  ( 0.000, -0.160, 0.754),
+  ( 0.068, -0.138, 0.778),
+  ( 0.104, -0.050, 0.822),
+], r=0.0135) | mat("sweater_rim", color=(0.88, 0.84, 0.76), roughness=0.78)
 
 collarbone_skin = revolve([
-  (0.001, 0.75), (0.142, 0.765), (0.136, 0.830), (0.094, 0.885), (0.068, 0.945), (0.001, 0.945)
-], segs=44) | mat("skin_chest", color=(0.992, 0.902, 0.862), roughness=0.42)
+  (0.001, 0.73), (0.138, 0.745), (0.132, 0.810), (0.090, 0.865), (0.066, 0.930), (0.001, 0.930)
+], segs=44) | mat("skin_chest", color=(0.97, 0.86, 0.81), roughness=0.46)
 
 shoulder_wrap = [
-  sphere(0.078, segs=26, at=(-0.140, 0.010, 0.818)),
-  sphere(0.078, segs=26, at=( 0.140, 0.010, 0.818)),
-  box(0.23, 0.115, 0.130, at=(0.0, 0.070, 0.830)) | bevel(vertical, 0.04, segs=2),
-] | mat("sweater_shoulders", color=(0.97, 0.95, 0.88), roughness=0.74)
+  sphere(0.074, segs=26, at=(-0.134, 0.010, 0.798)),
+  sphere(0.074, segs=26, at=( 0.134, 0.010, 0.798)),
+  box(0.22, 0.110, 0.125, at=(0.0, 0.068, 0.810)) | bevel(vertical, 0.038, segs=2),
+] | mat("sweater_shoulders", color=(0.90, 0.86, 0.78), roughness=0.80)
 
-# Signature high ribbed mock-neck collar with sculpted vertical rib relief!
 mock_neck = loft([
-  (0.896, pleat_ring(24, 0.088, 0.083)),
-  (0.930, pleat_ring(24, 0.092, 0.087)),
-  (0.966, pleat_ring(24, 0.089, 0.084)),
-  (0.988, pleat_ring(24, 0.081, 0.078)),
-], segs=48) | mat("sweater_collar", color=(0.975, 0.955, 0.89), roughness=0.70)
+  (0.876, pleat_ring(24, 0.084, 0.079)),
+  (0.910, pleat_ring(24, 0.088, 0.083)),
+  (0.946, pleat_ring(24, 0.085, 0.080)),
+  (0.968, pleat_ring(24, 0.077, 0.074)),
+], segs=48) | mat("sweater_collar", color=(0.91, 0.87, 0.79), roughness=0.76)
 
 necklace = tube([
-  (-0.075, -0.030, 0.896),
-  (-0.046, -0.124, 0.842),
-  ( 0.000, -0.142, 0.818),
-  ( 0.046, -0.124, 0.842),
-  ( 0.075, -0.030, 0.896),
-], r=0.0042) | mat("silver_chain", color=(0.94, 0.97, 1.0), metallic=0.95, roughness=0.10)
+  (-0.072, -0.028, 0.876),
+  (-0.044, -0.120, 0.822),
+  ( 0.000, -0.138, 0.798),
+  ( 0.044, -0.120, 0.822),
+  ( 0.072, -0.028, 0.876),
+], r=0.0040) | mat("silver_chain", color=(0.92, 0.96, 1.0), metallic=0.95, roughness=0.10)
 
-necklace_pendant = icosphere(0.013, subdiv=1) | scale(0.85, 0.65, 1.15) | move(0.0, -0.145, 0.812)
-  | mat("silver_pendant", color=(1.0, 0.99, 1.0), metallic=0.92, roughness=0.06, emissive=(0.95, 0.93, 1.0), emissive_strength=0.80)
+necklace_pendant = icosphere(0.012, subdiv=1) | scale(0.85, 0.65, 1.15) | move(0.0, -0.141, 0.792)
+  | mat("silver_pendant", color=(1.0, 0.99, 1.0), metallic=0.92, roughness=0.06, emissive=(0.95, 0.93, 1.0), emissive_strength=0.70)
 
-# Symmetric articulated lantern sleeves + ribbed cuffs + sculpted hands with thumbs
+# Symmetric articulated lantern sleeves + ribbed cuffs + dainty sculpted hands
 arm_l_sleeve = [
-  tube([(-0.152, 0.0, 0.812), (-0.224, -0.022, 0.695), (-0.242, -0.052, 0.580)], r=0.055),
-  torus(0.049, 0.015, segs=28, rings=12) | rot(15, 10, 0) | move(-0.242, -0.052, 0.580),
-] | mat("arm_l_sleeve", color=(0.97, 0.95, 0.88), roughness=0.74)
+  tube([(-0.146, 0.0, 0.792), (-0.214, -0.020, 0.680), (-0.230, -0.048, 0.570)], r=0.052),
+  torus(0.046, 0.014, segs=28, rings=12) | rot(15, 10, 0) | move(-0.230, -0.048, 0.570),
+] | mat("arm_l_sleeve", color=(0.90, 0.86, 0.78), roughness=0.80)
 
 arm_l_hand = [
-  sphere(0.040, segs=22) | scale(0.90, 0.80, 1.14) | move(-0.248, -0.065, 0.536),
-  sphere(0.016, segs=14) | scale(0.78, 0.78, 1.38) | rot(12, 24, 0) | move(-0.221, -0.078, 0.542),
-] | mat("skin_hand_l", color=(0.992, 0.902, 0.862), roughness=0.44)
+  sphere(0.036, segs=22) | scale(0.90, 0.78, 1.12) | move(-0.235, -0.060, 0.528),
+  sphere(0.014, segs=14) | scale(0.78, 0.78, 1.35) | rot(12, 24, 0) | move(-0.210, -0.072, 0.534),
+] | mat("skin_hand_l", color=(0.97, 0.86, 0.81), roughness=0.46)
 
 arm_r_sleeve = [
-  tube([(0.152, 0.0, 0.812), (0.224, -0.022, 0.695), (0.242, -0.052, 0.580)], r=0.055),
-  torus(0.049, 0.015, segs=28, rings=12) | rot(15, -10, 0) | move(0.242, -0.052, 0.580),
-] | mat("arm_r_sleeve", color=(0.97, 0.95, 0.88), roughness=0.74)
+  tube([(0.146, 0.0, 0.792), (0.214, -0.020, 0.680), (0.230, -0.048, 0.570)], r=0.052),
+  torus(0.046, 0.014, segs=28, rings=12) | rot(15, -10, 0) | move(0.230, -0.048, 0.570),
+] | mat("arm_r_sleeve", color=(0.90, 0.86, 0.78), roughness=0.80)
 
 arm_r_hand = [
-  sphere(0.040, segs=22) | scale(0.90, 0.80, 1.14) | move(0.248, -0.065, 0.536),
-  sphere(0.016, segs=14) | scale(0.78, 0.78, 1.38) | rot(12, -24, 0) | move(0.221, -0.078, 0.542),
-] | mat("skin_hand_r", color=(0.992, 0.902, 0.862), roughness=0.44)
+  sphere(0.036, segs=22) | scale(0.90, 0.78, 1.12) | move(0.235, -0.060, 0.528),
+  sphere(0.014, segs=14) | scale(0.78, 0.78, 1.35) | rot(12, -24, 0) | move(0.210, -0.072, 0.534),
+] | mat("skin_hand_r", color=(0.97, 0.86, 0.81), roughness=0.46)
 
-# --- 4. ULTRA-SMOOTH PORCELAIN NENDOROID HEAD (PAIRED WITH 1024px PAINTED ANIME FACE UV) ---
-# Softly contoured oval anime chin + plump cheeks + smooth forehead (zero protruding sphere-eyes!)
+# --- 4. ADORABLE NENDOROID PLUMP-CHEEK PORCELAIN HEAD (SHORT DELICATE CHIN!) ---
 head = revolve([
-  (0.001, 0.955),
-  (0.066, 0.964),
-  (0.148, 1.004),
-  (0.214, 1.076),
-  (0.242, 1.162),
-  (0.238, 1.254),
-  (0.200, 1.342),
-  (0.124, 1.408),
-  (0.001, 1.432),
-], segs=64) | scale(1.01, 0.95, 1.0)
-  | mat("face_porcelain", color=(0.995, 0.915, 0.880), roughness=0.42)
+  (0.001, 0.945),
+  (0.082, 0.955),
+  (0.178, 0.996),
+  (0.246, 1.068),
+  (0.268, 1.158),
+  (0.260, 1.258),
+  (0.218, 1.352),
+  (0.138, 1.420),
+  (0.001, 1.448),
+], segs=64) | scale(1.02, 0.94, 1.0)
+  | mat("face_porcelain", color=(0.98, 0.88, 0.84), roughness=0.46)
 
-# Delicate tiny sculpted nose button for subtle 3D light catch
-nose = sphere(0.012, segs=18) | scale(0.82, 0.85, 0.75) | move(0.0, -0.228, 1.100)
-  | mat("skin_nose", color=(0.995, 0.910, 0.875), roughness=0.40)
+# Tiny subtle sculpted nose right in the cute chibi center
+nose = sphere(0.0095, segs=16) | scale(0.85, 0.72, 0.70) | move(0.0, -0.249, 1.076)
+  | mat("skin_nose", color=(0.98, 0.87, 0.83), roughness=0.44)
 
 ears = [
-  sphere(0.038, segs=20) | scale(0.50, 0.70, 1.08) | rot(0, 0, -14) | move(-0.238, 0.014, 1.140),
-  sphere(0.038, segs=20) | scale(0.50, 0.70, 1.08) | rot(0, 0,  14) | move( 0.238, 0.014, 1.140),
-] | mat("skin_ears", color=(0.990, 0.895, 0.858), roughness=0.44)
+  sphere(0.038, segs=20) | scale(0.48, 0.68, 1.05) | rot(0, 0, -14) | move(-0.264, 0.014, 1.128),
+  sphere(0.038, segs=20) | scale(0.48, 0.68, 1.05) | rot(0, 0,  14) | move( 0.264, 0.014, 1.128),
+] | mat("skin_ears", color=(0.97, 0.86, 0.81), roughness=0.48)
 
 earrings = [
-  sphere(0.010, segs=14, at=(-0.252, 0.004, 1.102)),
-  sphere(0.010, segs=14, at=( 0.252, 0.004, 1.102)),
+  sphere(0.010, segs=14, at=(-0.278, 0.004, 1.092)),
+  sphere(0.010, segs=14, at=( 0.278, 0.004, 1.092)),
 ] | mat("earrings_silver", color=(0.96, 0.98, 1.0), metallic=0.95, roughness=0.08)
 
-# --- 5. NENDOROID-GRADE SILKY JET-BLACK LONG HAIR ---
-# Twin-lobe parted hair crown hugging the head smoothly
+# --- 5. SCULPTED NENDOROID SILKY LONG BLACK HAIR (OVERLAPPING CURVED SHEETS — ZERO COMB-TEETH, ZERO STRAIGHT PIPES!) ---
+# Lush rounded anime hair dome hugging the crown & upper temples seamlessly
 hair_crown = [
-  sphere(0.256, segs=48, rings=28) | scale(0.98, 0.98, 1.02) | move(-0.024, 0.020, 1.218),
-  sphere(0.256, segs=48, rings=28) | scale(0.98, 0.98, 1.02) | move( 0.024, 0.020, 1.218),
-] | cut(box(0.62, 0.42, 0.36, at=(0.0, -0.23, 1.06)))
-  | mat("hair_black", color=(0.048, 0.042, 0.050), roughness=0.26)
+  sphere(0.284, segs=52, rings=30) | scale(0.99, 0.97, 1.01) | move(-0.020, 0.022, 1.224),
+  sphere(0.284, segs=52, rings=30) | scale(0.99, 0.97, 1.01) | move( 0.020, 0.022, 1.224),
+] | cut(box(0.68, 0.44, 0.38, at=(0.0, -0.25, 1.045)))
+  | mat("hair_black", color=(0.08, 0.065, 0.085), roughness=0.42)
 
+# Helper for smooth curved anime hair-lock sheet (wide rounded arch at top, gracefully curved & tapered to soft V-tip!)
 def oval_pts(cx, cy, rx, ry) = [
-  (cx + rx * cos(2 * pi * i / 10), cy + ry * sin(2 * pi * i / 10))
-  for i in range(10)
+  (cx + rx * cos(2 * pi * i / 12), cy + ry * sin(2 * pi * i / 12))
+  for i in range(12)
 ]
 
-def hair_strand(x0, y0, z0, x1, y1, z1, x2, y2, z2, w0, t0) = loft([
-  (z2, oval_pts(x2, y2, w0*0.18, t0*0.22)),
+def anime_lock(x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, w0, t0) = loft([
+  (z3, oval_pts(x3, y3, w0*0.14, t0*0.18)),
+  (z2, oval_pts(x2, y2, w0*0.72, t0*0.72)),
   (z1, oval_pts(x1, y1, w0*1.00, t0*0.92)),
-  (z0, oval_pts(x0, y0, w0*0.78, t0*0.74)),
-], segs=18)
+  (z0, oval_pts(x0, y0, w0*0.86, t0*0.82)),
+], segs=22)
 
-# Seamless inner flowing hair curtain + 9 sculpted layered outer wavy strands (zero bald gaps!)
-hair_back = [
-  # Smooth continuous inner curtain backing
-  loft([
-    (0.42, [(-0.24, 0.14), (-0.12, 0.23), (0.0, 0.26), (0.12, 0.23), (0.24, 0.14), (0.18, 0.09), (0.0, 0.15), (-0.18, 0.09)]),
-    (0.84, [(-0.26, 0.10), (-0.14, 0.21), (0.0, 0.25), (0.14, 0.21), (0.26, 0.10), (0.18, 0.06), (0.0, 0.14), (-0.18, 0.06)]),
-    (1.24, [(-0.22, 0.04), (-0.12, 0.17), (0.0, 0.22), (0.12, 0.17), (0.22, 0.04), (0.14, 0.02), (0.0, 0.10), (-0.14, 0.02)]),
-  ], segs=24),
-  # 9 sculpted layered outer wavy locks for rich anime silhouette
-  hair_strand( 0.00, 0.17, 1.25,  0.00, 0.25, 0.80,  0.00, 0.22, 0.36, 0.095, 0.056),
-  hair_strand(-0.08, 0.16, 1.25, -0.11, 0.24, 0.82, -0.13, 0.20, 0.38, 0.088, 0.054),
-  hair_strand( 0.08, 0.16, 1.25,  0.11, 0.24, 0.82,  0.13, 0.20, 0.38, 0.088, 0.054),
-  hair_strand(-0.15, 0.12, 1.24, -0.20, 0.18, 0.83, -0.22, 0.15, 0.41, 0.082, 0.052),
-  hair_strand( 0.15, 0.12, 1.24,  0.20, 0.18, 0.83,  0.22, 0.15, 0.41, 0.082, 0.052),
-  hair_strand(-0.20, 0.06, 1.23, -0.26, 0.09, 0.84, -0.27, 0.06, 0.44, 0.072, 0.048),
-  hair_strand( 0.20, 0.06, 1.23,  0.26, 0.09, 0.84,  0.27, 0.06, 0.44, 0.072, 0.048),
-  hair_strand(-0.22, -0.01, 1.21, -0.27, -0.01, 0.82, -0.26, -0.03, 0.49, 0.058, 0.044),
-  hair_strand( 0.22, -0.01, 1.21,  0.27, -0.01, 0.82,  0.26, -0.03, 0.49, 0.058, 0.044),
-] | mat("hair_back", color=(0.048, 0.042, 0.050), roughness=0.26)
+# Soft overlapping curved anime bangs (7 lush tapered locks forming a natural parted fringe — ZERO comb-teeth!)
+bangs = [
+  # Delicate wispy center-left & center-right parted strands framing her forehead
+  anime_lock(-0.010, -0.145, 1.430, -0.022, -0.238, 1.345, -0.028, -0.264, 1.258, -0.020, -0.268, 1.192, 0.026, 0.016),
+  anime_lock( 0.020, -0.145, 1.430,  0.042, -0.238, 1.345,  0.056, -0.262, 1.256,  0.062, -0.265, 1.190, 0.032, 0.017),
+  # Lush overlapping mid-bangs curving smoothly across forehead
+  anime_lock(-0.056, -0.136, 1.418, -0.092, -0.228, 1.330, -0.118, -0.248, 1.242, -0.128, -0.248, 1.178, 0.052, 0.022),
+  anime_lock( 0.072, -0.136, 1.418,  0.114, -0.222, 1.330,  0.142, -0.238, 1.242,  0.152, -0.236, 1.176, 0.052, 0.022),
+  # Soft temple framing bangs blending seamlessly into the cheek locks
+  anime_lock(-0.122, -0.112, 1.398, -0.172, -0.194, 1.300, -0.206, -0.205, 1.202, -0.214, -0.200, 1.120, 0.058, 0.028),
+  anime_lock( 0.130, -0.112, 1.398,  0.180, -0.190, 1.300,  0.212, -0.200, 1.202,  0.218, -0.194, 1.120, 0.058, 0.028),
+] | mat("hair_bangs", color=(0.08, 0.065, 0.085), roughness=0.42)
 
-# Graceful face-framing cheek locks curving softly inward toward her collarbones (just like her photo!)
+# Gracefully S-curved face-framing cheek locks (hug cheeks -> curve softly inward at jaw -> flare gently over shoulders!)
 side_lock_l = [
-  loft([
-    (0.45, oval_pts(-0.215, -0.125, 0.014, 0.012)),
-    (0.74, oval_pts(-0.232, -0.122, 0.042, 0.044)),
-    (1.02, oval_pts(-0.228, -0.112, 0.046, 0.048)),
-    (1.22, oval_pts(-0.206, -0.096, 0.038, 0.042)),
-    (1.35, oval_pts(-0.154, -0.080, 0.026, 0.028)),
-  ], segs=22),
-  # Soft inner cheek-hugging wisp
-  hair_strand(-0.175, -0.095, 1.32, -0.208, -0.148, 1.15, -0.188, -0.168, 0.96, 0.026, 0.020),
-] | mat("hair_side_l", color=(0.048, 0.042, 0.050), roughness=0.26)
+  anime_lock(-0.180, -0.085, 1.355, -0.258, -0.125, 1.150, -0.232, -0.145, 0.880, -0.278, -0.115, 0.560, 0.058, 0.044),
+  anime_lock(-0.165, -0.095, 1.330, -0.236, -0.155, 1.135, -0.208, -0.175, 0.995, -0.182, -0.175, 0.905, 0.036, 0.024),
+] | mat("hair_side_l", color=(0.08, 0.065, 0.085), roughness=0.42)
 
 side_lock_r = [
-  loft([
-    (0.45, oval_pts( 0.215, -0.125, 0.014, 0.012)),
-    (0.74, oval_pts( 0.232, -0.122, 0.042, 0.044)),
-    (1.02, oval_pts( 0.228, -0.112, 0.046, 0.048)),
-    (1.22, oval_pts( 0.206, -0.096, 0.038, 0.042)),
-    (1.35, oval_pts( 0.154, -0.080, 0.026, 0.028)),
-  ], segs=22),
-  # Soft inner cheek-hugging wisp
-  hair_strand( 0.175, -0.095, 1.32,  0.208, -0.148, 1.15,  0.188, -0.168, 0.96, 0.026, 0.020),
-] | mat("hair_side_r", color=(0.048, 0.042, 0.050), roughness=0.26)
+  anime_lock( 0.180, -0.085, 1.355,  0.258, -0.125, 1.150,  0.232, -0.145, 0.880,  0.278, -0.115, 0.560, 0.058, 0.044),
+  anime_lock( 0.165, -0.095, 1.330,  0.236, -0.155, 1.135,  0.208, -0.175, 0.995,  0.182, -0.175, 0.905, 0.036, 0.024),
+] | mat("hair_side_r", color=(0.08, 0.065, 0.085), roughness=0.42)
 
-# 11 feathery, parted wispy air bangs framing her forehead & eyes cleanly (matching her photo!)
-bangs = [
-  hair_strand(-0.008, -0.145, 1.408, -0.014, -0.224, 1.318, -0.018, -0.235, 1.236, 0.009, 0.009),
-  hair_strand( 0.012, -0.145, 1.408,  0.022, -0.224, 1.318,  0.030, -0.235, 1.232, 0.010, 0.009),
-  hair_strand(-0.024, -0.142, 1.402, -0.052, -0.222, 1.308, -0.068, -0.233, 1.212, 0.014, 0.011),
-  hair_strand( 0.024, -0.142, 1.402,  0.054, -0.222, 1.308,  0.072, -0.233, 1.210, 0.014, 0.011),
-  hair_strand(-0.050, -0.136, 1.394, -0.096, -0.214, 1.294, -0.126, -0.224, 1.192, 0.018, 0.013),
-  hair_strand( 0.050, -0.136, 1.394,  0.096, -0.214, 1.294,  0.126, -0.224, 1.192, 0.018, 0.013),
-  hair_strand(-0.086, -0.124, 1.380, -0.144, -0.196, 1.268, -0.176, -0.198, 1.148, 0.024, 0.016),
-  hair_strand( 0.086, -0.124, 1.380,  0.144, -0.196, 1.268,  0.176, -0.198, 1.148, 0.024, 0.016),
-  hair_strand(-0.126, -0.104, 1.362, -0.184, -0.168, 1.232, -0.210, -0.160, 1.086, 0.028, 0.020),
-  hair_strand( 0.126, -0.104, 1.362,  0.184, -0.168, 1.232,  0.210, -0.160, 1.086, 0.028, 0.020),
-] | mat("hair_bangs", color=(0.048, 0.042, 0.050), roughness=0.26)
+# Lush flowing wavy back-hair cape flaring gracefully outward past shoulders & waist (classic Nendoroid silhouette!)
+hair_back = [
+  # Continuous smooth wavy inner cape volume
+  loft([
+    (0.44, [(-0.31, 0.16), (-0.16, 0.27), (0.0, 0.30), (0.16, 0.27), (0.31, 0.16), (0.21, 0.10), (0.0, 0.17), (-0.21, 0.10)]),
+    (0.76, [(-0.27, 0.11), (-0.15, 0.23), (0.0, 0.27), (0.15, 0.23), (0.27, 0.11), (0.18, 0.06), (0.0, 0.14), (-0.18, 0.06)]),
+    (1.06, [(-0.26, 0.06), (-0.14, 0.21), (0.0, 0.25), (0.14, 0.21), (0.26, 0.06), (0.16, 0.03), (0.0, 0.12), (-0.16, 0.03)]),
+    (1.26, [(-0.23, 0.03), (-0.12, 0.18), (0.0, 0.22), (0.12, 0.18), (0.23, 0.03), (0.13, 0.01), (0.0, 0.09), (-0.13, 0.01)]),
+  ], segs=28),
+  # 7 soft sculpted outer flowing wave locks with outward-curling tips
+  anime_lock( 0.00, 0.18, 1.26,  0.00, 0.27, 0.96,  0.00, 0.28, 0.66,  0.00, 0.32, 0.39, 0.105, 0.060),
+  anime_lock(-0.10, 0.17, 1.26, -0.14, 0.25, 0.96, -0.16, 0.25, 0.66, -0.19, 0.29, 0.41, 0.098, 0.056),
+  anime_lock( 0.10, 0.17, 1.26,  0.14, 0.25, 0.96,  0.16, 0.25, 0.66,  0.19, 0.29, 0.41, 0.098, 0.056),
+  anime_lock(-0.19, 0.12, 1.25, -0.24, 0.18, 0.96, -0.26, 0.18, 0.67, -0.31, 0.21, 0.44, 0.090, 0.054),
+  anime_lock( 0.19, 0.12, 1.25,  0.24, 0.18, 0.96,  0.26, 0.18, 0.67,  0.31, 0.21, 0.44, 0.090, 0.054),
+  anime_lock(-0.23, 0.03, 1.23, -0.28, 0.05, 0.96, -0.29, 0.05, 0.68, -0.34, 0.06, 0.48, 0.076, 0.048),
+  anime_lock( 0.23, 0.03, 1.23,  0.28, 0.05, 0.96,  0.29, 0.05, 0.68,  0.34, 0.06, 0.48, 0.076, 0.048),
+] | mat("hair_back", color=(0.08, 0.065, 0.085), roughness=0.42)

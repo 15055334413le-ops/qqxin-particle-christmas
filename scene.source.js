@@ -2413,30 +2413,37 @@ let lastQQxinBlink = -1;
 function drawQQxinFace(blinkAmt = 0) {
   const ctx = qqxinFaceCtx;
   const W = 1024, H = 1024;
-  // Note: Cylindrical head UV maps circumference (~1.5u) to W and height (~0.48u) to H (~3.1x Y:X ratio).
-  // All facial features are aspect-compensated so they project as crisp, proportional Nendoroid anime features!
+  // Golden Nendoroid chibi face layout (cylindrical UV aspect ~3.1:1 Y:X):
+  // Bangs end at ~y=545; BIG expressive eyes centered at y=678; soft rosy cheeks at y=792; sweet smile at y=862.
 
-  // 1. Soft warm porcelain-ivory base skin gradient (no bloom washout)
-  const bg = ctx.createLinearGradient(0, 240, 0, H);
-  bg.addColorStop(0.0, '#f2d0c4');
-  bg.addColorStop(0.32, '#fce0d4');
-  bg.addColorStop(0.75, '#f8d8ca');
-  bg.addColorStop(1.0, '#e8bfb2');
+  // 1. Warm soft porcelain-peach base skin (calibrated below bloom threshold for zero washout)
+  const bg = ctx.createLinearGradient(0, 260, 0, H);
+  bg.addColorStop(0.0, '#ecc6b8');
+  bg.addColorStop(0.35, '#f7d8ca');
+  bg.addColorStop(0.78, '#f3d0c0');
+  bg.addColorStop(1.0, '#e2b6a6');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Airbrushed rosy-peach cheek blush (aspect-compensated vertical ovals)
+  // Subtle soft forehead shadow right under the bangs for 3D depth!
+  const bangShad = ctx.createLinearGradient(0, 480, 0, 585);
+  bangShad.addColorStop(0, 'rgba(138, 86, 82, 0.24)');
+  bangShad.addColorStop(1, 'rgba(138, 86, 82, 0)');
+  ctx.fillStyle = bangShad;
+  ctx.fillRect(320, 480, 384, 105);
+
+  // Airbrushed rosy-peach cheek blush right under outer eye corners
   for (const [bx, by, rx, ry, alpha] of [
-    [418, 725, 42, 62, 0.56],
-    [606, 725, 42, 62, 0.56],
-    [512, 695, 18, 28, 0.20],
+    [422, 796, 40, 56, 0.62],
+    [602, 796, 40, 56, 0.62],
+    [512, 756, 15, 22, 0.18],
   ]) {
     ctx.save();
     ctx.translate(bx, by);
     ctx.scale(1, ry / rx);
     const g = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
-    g.addColorStop(0, `rgba(255, 118, 134, ${alpha})`);
-    g.addColorStop(0.55, `rgba(255, 152, 162, ${alpha * 0.45})`);
+    g.addColorStop(0, `rgba(255, 110, 128, ${alpha})`);
+    g.addColorStop(0.55, `rgba(255, 148, 158, ${alpha * 0.44})`);
     g.addColorStop(1, 'rgba(255, 178, 186, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -2445,61 +2452,61 @@ function drawQQxinFace(blinkAmt = 0) {
     ctx.restore();
   }
 
-  // 2. Soft natural dark-brown eyebrows peeking beneath parted air bangs
-  ctx.strokeStyle = 'rgba(42, 26, 28, 0.78)';
+  // 2. Soft feathered dark-brown eyebrows peeking gently above the eyes
+  ctx.strokeStyle = 'rgba(42, 24, 28, 0.72)';
   ctx.lineWidth = 10;
   ctx.lineCap = 'round';
   for (const dir of [-1, 1]) {
-    const cx = 512 + dir * 60;
+    const cx = 512 + dir * 58;
     ctx.beginPath();
-    ctx.moveTo(cx - dir * 24, 505);
-    ctx.quadraticCurveTo(cx + dir * 3, 482, cx + dir * 28, 508);
+    ctx.moveTo(cx - dir * 24, 548);
+    ctx.quadraticCurveTo(cx + dir * 2, 524, cx + dir * 28, 550);
     ctx.stroke();
   }
 
-  // 3. Large glossy dark-chocolate almond eyes (matching QQxin's photo!)
+  // 3. BIG ADORABLE NENDOROID DARK-CHOCOLATE ALMOND EYES (matching QQxin's photo!)
   const openH = Math.max(0.03, 1 - blinkAmt);
   for (const dir of [-1, 1]) {
-    const ex = 512 + dir * 62;
-    const ey = 612;
-    const rx = 34;
-    const ry = 76 * openH;
+    const ex = 512 + dir * 61;
+    const ey = 678;
+    const rx = 41;
+    const ry = 104 * openH;
 
-    // Soft lower-lid aegyo-sal contour
-    ctx.strokeStyle = 'rgba(198, 128, 124, 0.42)';
+    // Subtle soft lower-lid aegyo-sal contour
+    ctx.strokeStyle = 'rgba(196, 122, 118, 0.38)';
     ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.moveTo(ex - dir * 20, ey + 86);
-    ctx.quadraticCurveTo(ex, ey + 100, ex + dir * 22, ey + 84);
+    ctx.moveTo(ex - dir * 24, ey + 114);
+    ctx.quadraticCurveTo(ex, ey + 130, ex + dir * 26, ey + 112);
     ctx.stroke();
 
     if (blinkAmt < 0.84) {
       ctx.save();
-      // Almond eye clip
+      // Big expressive almond eye clip
       ctx.beginPath();
-      ctx.moveTo(ex - dir * rx, ey + 8);
-      ctx.bezierCurveTo(ex - dir * rx * 0.55, ey - ry * 1.12, ex + dir * rx * 0.55, ey - ry * 1.10, ex + dir * rx, ey + 4);
-      ctx.bezierCurveTo(ex + dir * rx * 0.52, ey + ry * 0.96, ex - dir * rx * 0.52, ey + ry * 0.96, ex - dir * rx, ey + 8);
+      ctx.moveTo(ex - dir * rx, ey + 12);
+      ctx.bezierCurveTo(ex - dir * rx * 0.58, ey - ry * 1.14, ex + dir * rx * 0.58, ey - ry * 1.12, ex + dir * rx, ey + 6);
+      ctx.bezierCurveTo(ex + dir * rx * 0.52, ey + ry * 0.96, ex - dir * rx * 0.52, ey + ry * 0.96, ex - dir * rx, ey + 12);
       ctx.closePath();
       ctx.clip();
 
-      // Sclera with delicate top eyelid shadow
+      // Sclera with delicate top lavender-grey eyelid shadow
       const scl = ctx.createLinearGradient(0, ey - ry, 0, ey + ry);
-      scl.addColorStop(0.0, '#c8c4dc');
-      scl.addColorStop(0.30, '#faf8ff');
+      scl.addColorStop(0.0, '#c6c0dc');
+      scl.addColorStop(0.28, '#faf8ff');
       scl.addColorStop(1.0, '#fffdfd');
       ctx.fillStyle = scl;
       ctx.fillRect(ex - rx - 4, ey - ry - 4, rx * 2 + 8, ry * 2 + 8);
 
-      // Rich dark-chocolate -> warm-chestnut layered iris (aspect-compensated tall oval)
-      const irX = 24, irY = 66;
+      // HUGE rich dark-chocolate -> warm-chestnut anime iris
+      const irX = 30, irY = 88;
       ctx.save();
-      ctx.translate(ex + dir * 1.5, ey + 2);
+      ctx.translate(ex + dir * 1.5, ey + 4);
       ctx.scale(1, irY / irX);
       const irisG = ctx.createRadialGradient(0, 1, 2, 0, 0, irX);
       irisG.addColorStop(0.0, '#070305');
-      irisG.addColorStop(0.45, '#1a0c10');
-      irisG.addColorStop(0.76, '#4c2824');
+      irisG.addColorStop(0.42, '#1a0c10');
+      irisG.addColorStop(0.75, '#542c28');
       irisG.addColorStop(0.92, '#221014');
       irisG.addColorStop(1.0, '#0e0608');
       ctx.fillStyle = irisG;
@@ -2507,109 +2514,100 @@ function drawQQxinFace(blinkAmt = 0) {
       ctx.arc(0, 0, irX, 0, tau);
       ctx.fill();
 
-      // Warm lower-iris luminous crescent glow
-      const glowG = ctx.createRadialGradient(0, 11, 1, 0, 11, 14);
-      glowG.addColorStop(0, 'rgba(204, 128, 108, 0.72)');
-      glowG.addColorStop(1, 'rgba(204, 128, 108, 0)');
+      // Warm lower-iris luminous honey-chestnut crescent glow
+      const glowG = ctx.createRadialGradient(0, 14, 1, 0, 14, 17);
+      glowG.addColorStop(0, 'rgba(226, 148, 122, 0.80)');
+      glowG.addColorStop(1, 'rgba(226, 148, 122, 0)');
       ctx.fillStyle = glowG;
       ctx.beginPath();
-      ctx.arc(0, 11, 14, 0, tau);
+      ctx.arc(0, 14, 17, 0, tau);
       ctx.fill();
 
       // Deep glossy pupil
       ctx.fillStyle = '#050204';
       ctx.beginPath();
-      ctx.arc(0, 0, 11.5, 0, tau);
+      ctx.arc(0, -1, 13.5, 0, tau);
       ctx.fill();
       ctx.restore();
 
-      // Sparkling twin starlight catchlights (aspect-compensated)
+      // BIG sparkling starlight catchlights (classic Nendoroid shine!)
       ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
       ctx.beginPath();
-      ctx.ellipse(ex - 8, ey - 24 * openH, 7.5, 19 * Math.max(0.45, openH), -0.15, 0, tau);
+      ctx.ellipse(ex - 10, ey - 32 * openH, 10.0, 26 * Math.max(0.45, openH), -0.15, 0, tau);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255, 248, 255, 0.90)';
+      ctx.fillStyle = 'rgba(255, 250, 255, 0.92)';
       ctx.beginPath();
-      ctx.ellipse(ex + 9, ey + 24 * openH, 3.8, 9.5 * Math.max(0.45, openH), 0, 0, tau);
+      ctx.ellipse(ex + 12, ey + 34 * openH, 5.2, 13 * Math.max(0.45, openH), 0, 0, tau);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 232, 240, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(ex - 15, ey + 18 * openH, 3.0, 7.5 * Math.max(0.45, openH), 0, 0, tau);
       ctx.fill();
       ctx.restore();
 
-      // Bold glossy black winged upper eyeliner + upturned outer cat-eye flick
+      // Lush glossy black winged upper eyeliner + cute upturned cat-eye flick
       ctx.strokeStyle = '#12090d';
-      ctx.lineWidth = 12.5;
+      ctx.lineWidth = 15.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(ex - dir * (rx + 1), ey + 6);
-      ctx.bezierCurveTo(ex - dir * rx * 0.55, ey - ry * 1.16, ex + dir * rx * 0.55, ey - ry * 1.14, ex + dir * (rx + 9), ey - 8);
+      ctx.moveTo(ex - dir * (rx + 1), ey + 8);
+      ctx.bezierCurveTo(ex - dir * rx * 0.58, ey - ry * 1.18, ex + dir * rx * 0.58, ey - ry * 1.15, ex + dir * (rx + 10), ey - 10);
       ctx.stroke();
 
-      // Delicate double-eyelid crease line above upper lash
-      ctx.strokeStyle = 'rgba(148, 88, 86, 0.50)';
-      ctx.lineWidth = 4.0;
+      // Delicate double-eyelid crease line
+      ctx.strokeStyle = 'rgba(148, 86, 84, 0.48)';
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.moveTo(ex - dir * 24, ey - ry * 0.88 - 14);
-      ctx.quadraticCurveTo(ex + dir * 3, ey - ry * 1.15 - 24, ex + dir * 28, ey - ry * 0.65 - 12);
+      ctx.moveTo(ex - dir * 28, ey - ry * 0.92 - 16);
+      ctx.quadraticCurveTo(ex + dir * 3, ey - ry * 1.16 - 28, ex + dir * 32, ey - ry * 0.68 - 14);
       ctx.stroke();
 
       // Soft lower lash line
-      ctx.strokeStyle = 'rgba(58, 34, 38, 0.52)';
-      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = 'rgba(56, 32, 36, 0.55)';
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.moveTo(ex - dir * 20, ey + ry * 0.88 + 3);
-      ctx.quadraticCurveTo(ex + dir * 3, ey + ry * 0.98 + 6, ex + dir * 26, ey + ry * 0.65);
+      ctx.moveTo(ex - dir * 22, ey + ry * 0.90 + 4);
+      ctx.quadraticCurveTo(ex + dir * 3, ey + ry * 1.0 + 7, ex + dir * 30, ey + ry * 0.66);
       ctx.stroke();
     } else {
-      // Graceful happy curved closed-eye lashes during blink
+      // Graceful happy smiling closed-eye lashes during blink
       ctx.strokeStyle = '#140a0e';
-      ctx.lineWidth = 12.0;
+      ctx.lineWidth = 14.0;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(ex - dir * 30, ey + 8);
-      ctx.quadraticCurveTo(ex, ey + 36, ex + dir * 36, ey + 4);
+      ctx.moveTo(ex - dir * 34, ey + 10);
+      ctx.quadraticCurveTo(ex, ey + 44, ex + dir * 42, ey + 4);
       ctx.stroke();
     }
   }
 
-  // 4. Soft subtle nose bridge highlight
+  // 4. Sweet tiny Korean-style rosy gradient smile lips right below nose!
   ctx.save();
-  ctx.translate(512, 712);
-  ctx.scale(1, 2.2);
-  const noseG = ctx.createRadialGradient(0, 0, 1, 0, 0, 9);
-  noseG.addColorStop(0, 'rgba(255, 250, 246, 0.65)');
-  noseG.addColorStop(1, 'rgba(255, 250, 246, 0)');
-  ctx.fillStyle = noseG;
-  ctx.beginPath();
-  ctx.arc(0, 0, 9, 0, tau);
-  ctx.fill();
-  ctx.restore();
-
-  // 5. Delicate Korean-style rosy gradient smile lips + lip-gloss highlight (aspect-compensated)
-  ctx.save();
-  ctx.translate(512, 822);
-  ctx.scale(1, 1.45);
-  const lipG = ctx.createRadialGradient(0, 0, 3, 0, 0, 27);
-  lipG.addColorStop(0.0, 'rgba(226, 76, 102, 0.96)');
-  lipG.addColorStop(0.55, 'rgba(238, 118, 138, 0.75)');
+  ctx.translate(512, 862);
+  ctx.scale(1, 1.55);
+  const lipG = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+  lipG.addColorStop(0.0, 'rgba(226, 72, 100, 0.96)');
+  lipG.addColorStop(0.55, 'rgba(240, 118, 138, 0.72)');
   lipG.addColorStop(1.0, 'rgba(255, 190, 196, 0.0)');
   ctx.fillStyle = lipG;
   ctx.beginPath();
-  ctx.arc(0, 0, 27, 0, tau);
+  ctx.arc(0, 0, 24, 0, tau);
   ctx.fill();
   ctx.restore();
 
-  // Gentle smile lip-parting line
-  ctx.strokeStyle = 'rgba(164, 52, 74, 0.82)';
-  ctx.lineWidth = 5.0;
+  // Cute gentle happy smile curve
+  ctx.strokeStyle = 'rgba(162, 48, 72, 0.86)';
+  ctx.lineWidth = 5.5;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(486, 816);
-  ctx.quadraticCurveTo(512, 834, 538, 816);
+  ctx.moveTo(489, 854);
+  ctx.quadraticCurveTo(512, 876, 535, 854);
   ctx.stroke();
 
-  // Glossy lower lip highlight
-  ctx.fillStyle = 'rgba(255, 244, 248, 0.72)';
+  // Glossy lower lip highlight dot
+  ctx.fillStyle = 'rgba(255, 244, 248, 0.78)';
   ctx.beginPath();
-  ctx.ellipse(512, 836, 9, 8, 0, 0, tau);
+  ctx.ellipse(512, 876, 8, 8, 0, 0, tau);
   ctx.fill();
 
   qqxinFaceTex.needsUpdate = true;
@@ -2634,22 +2632,22 @@ const hairStrandBumpTex = (() => {
   return tex;
 })();
 
-// Procedural warm winter-tweed plaid texture for QQxin's 20-pleat skirt
+// Procedural warm winter-tweed tartan plaid texture for QQxin's 20-pleat skirt
 const skirtPlaidTex = (() => {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#b99d8d';
+  g.fillStyle = '#8b6352';
   g.fillRect(0, 0, 256, 256);
-  g.fillStyle = 'rgba(250, 240, 228, 0.28)';
+  g.fillStyle = 'rgba(246, 232, 214, 0.34)';
   for (let i = 0; i < 256; i += 32) {
     g.fillRect(i, 0, 6, 256);
     g.fillRect(0, i, 256, 6);
   }
-  g.fillStyle = 'rgba(92, 68, 58, 0.22)';
-  for (let i = 16; i < 256; i += 32) {
-    g.fillRect(i, 0, 3, 256);
-    g.fillRect(0, i, 256, 3);
+  g.fillStyle = 'rgba(168, 42, 54, 0.36)';
+  for (let i = 14; i < 256; i += 32) {
+    g.fillRect(i, 0, 4, 256);
+    g.fillRect(0, i, 256, 4);
   }
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
@@ -2730,27 +2728,35 @@ function prepareQQxin(model) {
       });
     } else if (node.material) {
       if (name.includes('hair')) {
+        // Soft silky satin-matte ebony hair (zero harsh plastic glare!)
         node.material = new T.MeshPhysicalMaterial({
-          color: '#110d17',
-          roughness: 0.25,
-          metalness: 0.10,
-          clearcoat: 0.58,
-          clearcoatRoughness: 0.20,
-          sheen: 0.82,
-          sheenRoughness: 0.30,
-          sheenColor: new T.Color('#7c6ec0'),
+          color: '#191320',
+          roughness: 0.44,
+          metalness: 0.04,
+          clearcoat: 0.14,
+          clearcoatRoughness: 0.38,
+          sheen: 0.58,
+          sheenRoughness: 0.45,
+          sheenColor: new T.Color('#7466b2'),
           bumpMap: hairStrandBumpTex,
-          bumpScale: 0.009,
+          bumpScale: 0.008,
         });
-      } else if (name.includes('sweater') || name.includes('sleeve') || name.includes('waist')) {
+      } else if (name.includes('sweater') || name.includes('sleeve')) {
         node.material = new T.MeshPhysicalMaterial({
-          color: '#ece5d3',
-          roughness: 0.78,
-          metalness: 0.02,
-          sheen: 0.55,
-          sheenColor: new T.Color('#fff9ed'),
+          color: '#e2d7c2',
+          roughness: 0.84,
+          metalness: 0.01,
+          sheen: 0.45,
+          sheenColor: new T.Color('#fff7e8'),
           bumpMap: knitBumpTex,
-          bumpScale: 0.022,
+          bumpScale: 0.026,
+        });
+      } else if (name.includes('waist')) {
+        node.material = new T.MeshPhysicalMaterial({
+          color: '#c23a46',
+          roughness: 0.54,
+          sheen: 0.62,
+          sheenColor: new T.Color('#ff9aa6'),
         });
       } else if (name.includes('skirt')) {
         node.material = new T.MeshPhysicalMaterial({
@@ -3907,14 +3913,14 @@ function render(t) {
     const camFwd = V(0, 0, -1).applyQuaternion(camera.quaternion);
     const camRight = V(1, 0, 0).applyQuaternion(camera.quaternion);
     const camUp = V(0, 1, 0).applyQuaternion(camera.quaternion);
-    const peekDist = 3.15;
+    const peekDist = 3.25;
     const screenAnchor = camera.position.clone()
       .addScaledVector(camFwd, peekDist)
-      .addScaledVector(camRight, narrow() ? 0.0 : -0.32)
-      .addScaledVector(camUp, -1.62);
+      .addScaledVector(camRight, narrow() ? 0.0 : -0.35)
+      .addScaledVector(camUp, -1.24);
 
     if (t < leapStart) {
-      // Phase A: Peek gently up from beneath the bottom edge of the screen; body stays calm while ONLY her right arm reaches forward to tap-tap the glass, then waves!
+      // Phase A: Peek gently up at eye-level with a cute 3/4 waving silhouette (zero body ramming, zero looking up chin!)
       const rise = ease(peekStart, 28.25, t);
       qqxinCloseupBlend = rise;
       const k1 = Math.exp(-Math.pow((t - knock1At) / 0.11, 2));
@@ -3924,39 +3930,39 @@ function render(t) {
         knock1Fired = true;
         triggerKnockRipple();
         playGlassKnockSfx();
-        sparkle = { at: screenAnchor.clone().addScaledVector(camUp, 1.02).addScaledVector(camRight, 0.24), time: t };
+        sparkle = { at: screenAnchor.clone().addScaledVector(camUp, 1.02).addScaledVector(camRight, 0.28), time: t };
       }
       if (t >= knock2At && !knock2Fired && !manual) {
         knock2Fired = true;
         triggerKnockRipple();
         playGlassKnockSfx();
       }
-      // Body stays steady & gently breathing — ZERO lunging/ramming into the glass!
       const pos = screenAnchor.clone()
-        .addScaledVector(camUp, lerp(-1.25, 0.0, rise) + Math.sin(t * 2.6) * 0.018);
+        .addScaledVector(camUp, lerp(-1.25, 0.0, rise) + Math.sin(t * 2.6) * 0.016);
       qqxinGroup.position.copy(pos);
-      qqxinGroup.scale.setScalar(0.88);
+      qqxinGroup.scale.setScalar(0.86);
       qqxinGroup.lookAt(camera.position);
+      qqxinGroup.rotateY(-0.22); // Subtle 3/4 angle so raised knocking/waving arm reads gracefully!
 
       if (qqxinRig) {
         const waving = t > 29.45;
         const armRaise = ease(27.55, 28.15, t);
         const waveOsc = waving ? Math.sin((t - 29.45) * 11.5) * 0.28 : 0;
-        // Curious playful head tilt + gentle nod
-        qqxinRig.head.rotation.x = lerp(qqxinRig.head.rotation.x, -0.05 + Math.sin(t * 2.1) * 0.03, 0.14);
-        qqxinRig.head.rotation.y = lerp(qqxinRig.head.rotation.y, waving ? Math.sin((t - 29.45) * 3.5) * 0.12 : 0.06, 0.14);
-        qqxinRig.head.rotation.z = lerp(qqxinRig.head.rotation.z, 0.13 + Math.sin(t * 2.4) * 0.04, 0.14);
+        // Eye-level adorable head tilt (slightly forward-level so eyes shine directly at viewer!)
+        qqxinRig.head.rotation.x = lerp(qqxinRig.head.rotation.x, 0.04 + Math.sin(t * 2.1) * 0.025, 0.14);
+        qqxinRig.head.rotation.y = lerp(qqxinRig.head.rotation.y, 0.18 + (waving ? Math.sin((t - 29.45) * 3.5) * 0.10 : 0), 0.14);
+        qqxinRig.head.rotation.z = lerp(qqxinRig.head.rotation.z, 0.11 + Math.sin(t * 2.4) * 0.035, 0.14);
         // Calm torso breathing
-        qqxinRig.torso.rotation.set(0, 0, Math.sin(t * 1.8) * 0.025);
-        qqxinRig.torso.scale.set(1, 1 + Math.sin(t * 2.6) * 0.014, 1);
-        // Right arm raises smoothly to tap the glass twice, then lifts to wave warmly!
-        const targetArmRX = waving ? -2.05 : (-1.45 * armRaise - knockPulse * 0.26);
-        const targetArmRZ = waving ? (-0.28 + waveOsc) : (-0.18 * armRaise);
+        qqxinRig.torso.rotation.set(0, 0, Math.sin(t * 1.8) * 0.022);
+        qqxinRig.torso.scale.set(1, 1 + Math.sin(t * 2.6) * 0.012, 1);
+        // Right arm raises gracefully to tap the glass twice, then lifts to wave warmly!
+        const targetArmRX = waving ? -2.08 : (-1.42 * armRaise - knockPulse * 0.24);
+        const targetArmRZ = waving ? (-0.34 + waveOsc) : (-0.28 * armRaise);
         qqxinRig.armR.rotation.x = lerp(qqxinRig.armR.rotation.x, targetArmRX, 0.28);
         qqxinRig.armR.rotation.z = lerp(qqxinRig.armR.rotation.z, targetArmRZ, 0.24);
         // Left arm rests softly slightly outward
-        qqxinRig.armL.rotation.x = lerp(qqxinRig.armL.rotation.x, -0.18 + Math.sin(t * 2.2) * 0.04, 0.14);
-        qqxinRig.armL.rotation.z = lerp(qqxinRig.armL.rotation.z, 0.16, 0.14);
+        qqxinRig.armL.rotation.x = lerp(qqxinRig.armL.rotation.x, -0.14 + Math.sin(t * 2.2) * 0.04, 0.14);
+        qqxinRig.armL.rotation.z = lerp(qqxinRig.armL.rotation.z, 0.18, 0.14);
         // Legs relaxed
         qqxinRig.legL.rotation.x = lerp(qqxinRig.legL.rotation.x, 0, 0.16);
         qqxinRig.legR.rotation.x = lerp(qqxinRig.legR.rotation.x, 0, 0.16);
@@ -3967,8 +3973,8 @@ function render(t) {
         qqxinRig.sideLockR.rotation.z = lerp(qqxinRig.sideLockR.rotation.z, -qqxinRig.head.rotation.z * 0.4 - Math.sin(t * 2.4) * 0.03, 0.12);
         qqxinRig.skirt.rotation.set(0, 0, 0);
       }
-      qqxinLight.intensity = rise * 0.92;
-      qqxinLight.position.copy(camera.position).addScaledVector(camFwd, 1.2).addScaledVector(camUp, 0.5);
+      qqxinLight.intensity = rise * 0.68;
+      qqxinLight.position.copy(camera.position).addScaledVector(camFwd, 1.35).addScaledVector(camUp, 0.45);
     } else if (t < leapEnd) {
       // Phase B: Graceful parabolic leap from screen glass into the snowy lake beside the tree!
       const u = clamp((t - leapStart) / (leapEnd - leapStart));
