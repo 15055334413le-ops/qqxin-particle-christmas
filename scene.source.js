@@ -1882,6 +1882,7 @@ const floorMat = new T.ShaderMaterial({
     boxShadow: { value: 0 },
     boxHalo: { value: 0 },
     snowCover: { value: 0 },
+    globeReveal: { value: 0 },
     box: { value: V(0, 0, 0) },
     ship: { value: V(0, 0, 0) },
   },
@@ -1889,7 +1890,7 @@ const floorMat = new T.ShaderMaterial({
   fragmentShader: `
     varying vec3 p;
     uniform vec3 ship, box;
-    uniform float time, glow, treeGlow, lampGlow, shipGlow, boxShadow, boxHalo, snowCover;
+    uniform float time, glow, treeGlow, lampGlow, shipGlow, boxShadow, boxHalo, snowCover, globeReveal;
     float hash(vec2 n) { return fract(sin(dot(n, vec2(37.12, 67.76))) * 43758.5453); }
     vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
     // Voronoi glacial ice crack network
@@ -1971,6 +1972,9 @@ const floorMat = new T.ShaderMaterial({
       c *= 1.0 - contact * 0.62 - sleighShadow;
 
       float alpha = (0.68 + fresnel * 0.22 + reflected * 0.16 + reflection * 0.15 + contact * 0.24) * exp(-r * 0.030) * (1.0 - smoothstep(16.0, 38.0, r));
+      // During the Snow-Globe Music Box reveal, smoothly clip the outer infinite lake into the circular globe floor (r <= 5.65)!
+      float globeDisk = 1.0 - smoothstep(5.48, 5.74, distTree);
+      alpha *= mix(1.0, globeDisk, globeReveal);
       gl_FragColor = vec4(c, alpha);
     }
   `,
@@ -2925,6 +2929,164 @@ function prepareSnowman(model) {
   snowmanGroup.add(model);
 }
 
+// ============================================================
+// 5.46. GRAND FINALE CRYSTAL SNOW-GLOBE MUSIC BOX (SCULTA BAROQUE PEDESTAL + FRESNEL DOME)
+// ============================================================
+const globeRevealStart = 39.2;
+const globeRevealEnd = 46.2;
+const globeCenter = V(center.x, 4.15, center.z);
+const globeRadius = 6.95;
+
+const musicBoxGroup = group(scene, center.x, -0.04, center.z);
+musicBoxGroup.visible = false;
+let musicBoxKeyPivot = null;
+
+// Engraved golden front nameplate ("To. QQ馨") on the music-box pedestal
+const plaqueTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 160;
+  const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 512, 160);
+  bg.addColorStop(0, '#1a1428');
+  bg.addColorStop(0.5, '#261e3c');
+  bg.addColorStop(1, '#181226');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 160);
+  g.strokeStyle = 'rgba(244, 212, 138, 0.72)';
+  g.lineWidth = 4;
+  g.strokeRect(10, 10, 492, 140);
+  g.fillStyle = '#f8e0a8';
+  g.font = '600 62px "Songti SC", "Noto Serif CJK SC", Georgia, serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('✦ To. QQ馨 ✦', 256, 82);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+})();
+
+const musicBoxLight = new T.PointLight('#ffdfaa', 0, 18, 1.5);
+musicBoxLight.position.set(center.x + 2.5, -1.2, center.z + 10.5);
+scene.add(musicBoxLight);
+
+function prepareMusicBox(model) {
+  const meshes = [];
+  model.traverse(n => { if (n.isMesh) meshes.push(n); });
+  for (const node of meshes) {
+    const nm = (node.name + ' ' + (node.material?.name || '')).toLowerCase();
+    if (nm.includes('gold') || nm.includes('brass')) {
+      node.material = new T.MeshStandardMaterial({
+        color: '#f2ca74',
+        metalness: 0.90,
+        roughness: 0.22,
+        bumpMap: goldBumpTex,
+        bumpScale: 0.012,
+      });
+    } else if (nm.includes('pedestal')) {
+      node.material = new T.MeshPhysicalMaterial({
+        color: '#1b1428',
+        roughness: 0.30,
+        metalness: 0.14,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.18,
+      });
+    }
+    if (nm.includes('windup_key')) {
+      // Re-center wind-up key around its right-side shaft axis (x=5.86, y=-1.12, z=0) so it spins smoothly!
+      const pivotPos = V(5.86, -1.12, 0);
+      node.geometry = node.geometry.clone();
+      node.geometry.translate(-pivotPos.x, -pivotPos.y, -pivotPos.z);
+      node.position.set(0, 0, 0);
+      musicBoxKeyPivot = new T.Group();
+      musicBoxKeyPivot.position.copy(pivotPos);
+      musicBoxKeyPivot.add(node);
+      musicBoxGroup.add(musicBoxKeyPivot);
+    } else {
+      musicBoxGroup.add(node);
+    }
+  }
+  // Mount the engraved golden "To. QQ馨" nameplate right onto the front plaque inset
+  const plaqueMesh = new T.Mesh(
+    new T.PlaneGeometry(2.14, 0.64),
+    new T.MeshStandardMaterial({
+      map: plaqueTex,
+      emissiveMap: plaqueTex,
+      emissive: '#ffe4a8',
+      emissiveIntensity: 0.45,
+      roughness: 0.28,
+      metalness: 0.35,
+    })
+  );
+  plaqueMesh.position.set(0, -1.05, 5.99);
+  musicBoxGroup.add(plaqueMesh);
+}
+
+// Crystal Snow-Globe Glass Dome (trimmed seamlessly at y = -0.04 where it meets the gold bezel!)
+const globeThetaMax = Math.acos(-4.19 / globeRadius);
+const globeGlassGeo = new T.SphereGeometry(globeRadius, 72, 48, 0, tau, 0, globeThetaMax);
+const globeGlassMat = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: T.FrontSide,
+  uniforms: {
+    time: { value: 0 },
+    reveal: { value: 0 },
+  },
+  vertexShader: `
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    uniform float time, reveal;
+    void main() {
+      vec3 N = normalize(vWorldNormal);
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+      // Ultra-clear center, luminous pearlescent icy-blue & champagne Fresnel glass rim!
+      float rim = pow(max(0.0, 1.0 - ndv), 2.8);
+      float sharpRim = pow(max(0.0, 1.0 - ndv), 6.2);
+
+      // Curved studio-window specular reflection arcs on upper-left & subtle lower-right bounce
+      vec3 L1 = normalize(vec3(-0.55, 0.72, 0.42));
+      vec3 H1 = normalize(L1 + V);
+      float spec1 = pow(max(0.0, dot(N, H1)), 42.0) * 0.92;
+      float broadArc = pow(max(0.0, dot(N, H1)), 9.0) * 0.16;
+
+      vec3 L2 = normalize(vec3(0.62, -0.18, 0.76));
+      vec3 H2 = normalize(L2 + V);
+      float spec2 = pow(max(0.0, dot(N, H2)), 28.0) * 0.42;
+
+      // Subtle animated prismatic glass shimmer along the sphere rim
+      float shimmer = 0.5 + 0.5 * sin(vWorldPos.y * 2.2 - time * 1.1 + vWorldPos.x * 1.3);
+      vec3 rimCol = mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.91, 0.74), shimmer * 0.42);
+      vec3 col = rimCol * (rim * 0.68 + sharpRim * 0.85)
+               + vec3(0.95, 0.98, 1.0) * (spec1 + broadArc)
+               + vec3(1.0, 0.86, 0.64) * spec2;
+
+      float alpha = clamp(0.022 + rim * 0.46 + sharpRim * 0.42 + spec1 * 0.65 + spec2 * 0.30 + broadArc * 0.25, 0.0, 0.92) * reveal;
+      gl_FragColor = vec4(col, alpha);
+    }
+  `,
+});
+const globeGlass = new T.Mesh(globeGlassGeo, globeGlassMat);
+globeGlass.position.copy(globeCenter);
+globeGlass.renderOrder = 25;
+globeGlass.visible = false;
+// Non-blocking raycast so users can click gifts, QQxin, Snowman & Christmas tree inside the snow globe!
+globeGlass.raycast = () => {};
+scene.add(globeGlass);
+
+let globeZoomTarget = 0;
+let globeZoom = 0;
+
 // Expanding crystalline snow wave rings radiating out from the Christmas tree center
 const snowWaveRingA = mesh(scene, new T.TorusGeometry(1, 0.025, 8, 120), new T.MeshBasicMaterial({
   color: '#e5f3ff',
@@ -3693,8 +3855,27 @@ function cameraShot(t, gift, ship) {
   const aimY = 1.1 + 2.91 * rise - 1.57 * ease(15.1, 17.8, t) + 0.67 * ease(orbitStart, burstTime, t) + 0.99 * ease(burstTime, 26.1, t);
   aim.lerp(V(narrow() ? 0 : -2.65 * ease(26, 30, t), aimY + (narrow() ? 0.68 : 0) * reveal, 0.2), blend);
 
+  // Act 4 Grand Finale (39.2s -> 46.2s): Smooth cinematic pull-back revealing the entire scene inside a Crystal Snow-Globe Music Box!
+  globeZoom = lerp(globeZoom, globeZoomTarget, 0.08);
+  const rawGlobeReveal = ease(globeRevealStart, globeRevealEnd, t);
+  const globePull = clamp(rawGlobeReveal + globeZoom, 0, 1.25);
+  if (globePull > 0.001) {
+    const musicBoxCam = V(
+      center.x + (narrow() ? 0.0 : -4.4) + Math.sin((t - 29.4) * 0.24) * 0.35,
+      (narrow() ? 8.2 : 6.4) + viewerPitch * 4.5 + Math.sin((t - 29.4) * 0.38) * 0.20,
+      center.z + (narrow() ? 29.5 : 23.6)
+    );
+    const musicBoxAim = V(center.x + (narrow() ? 0.0 : -3.55), narrow() ? 3.9 : 3.65, center.z);
+    position.lerp(musicBoxCam, clamp(globePull, 0, 1));
+    if (globePull > 1) {
+      // Extra gentle zoom-out headroom if user scrolls further out
+      position.z += (globePull - 1) * 8.0;
+    }
+    aim.lerp(musicBoxAim, clamp(globePull, 0, 1));
+  }
+
   camera.position.copy(position);
-  camera.fov = lerp(narrow() ? 59 : 43, narrow() ? 49 : 39, reveal) - 4 * Math.sin(Math.PI * panGift);
+  camera.fov = lerp(narrow() ? 59 : 43, narrow() ? 49 : 39, reveal) - 4 * Math.sin(Math.PI * panGift) + clamp(globePull, 0, 1) * 3.0;
   camera.updateProjectionMatrix();
   camera.lookAt(aim);
   camera.rotateZ(0.065 * Math.sin(Math.PI * bank) - 0.05 * Math.sin(Math.PI * rise) + 0.042 * Math.sin(Math.PI * coiling));
@@ -4555,7 +4736,30 @@ function render(t) {
     return shine * (0.12 + starPulse * 0.12 + 0.04 * Math.sin(t * 3.4 + i));
   }, starTopper.visible);
 
-  // Dynamic cinematic Depth-of-Field auto-focus tracking (sleigh -> hero gift -> close-up QQxin knock -> Christmas tree)
+  // Act 4: Crystal Snow-Globe Music Box reveal (39.2s -> 46.2s)
+  const globeRev = ease(globeRevealStart, globeRevealEnd, t);
+  const globeVis = clamp(globeRev * 1.15, 0, 1);
+  floorMat.uniforms.globeReveal.value = globeRev;
+  globeGlass.visible = globeVis > 0.005;
+  if (globeGlass.visible) {
+    globeGlassMat.uniforms.time.value = t;
+    globeGlassMat.uniforms.reveal.value = ease(0.05, 0.95, globeVis);
+  }
+  musicBoxGroup.visible = globeVis > 0.005;
+  if (musicBoxGroup.visible) {
+    const riseMB = ease(0.0, 0.82, globeVis);
+    musicBoxGroup.position.set(center.x, lerp(-2.6, -0.04, riseMB), center.z);
+    musicBoxGroup.scale.setScalar(lerp(0.92, 1.0, riseMB));
+    musicBoxLight.intensity = riseMB * 2.6;
+    if (musicBoxKeyPivot && !reduced.matches) {
+      // Continuously turn the brass wind-up key in sync with the winter music box melody!
+      musicBoxKeyPivot.rotation.x = t * 1.15;
+    }
+  } else {
+    musicBoxLight.intensity = 0;
+  }
+
+  // Dynamic cinematic Depth-of-Field auto-focus tracking (sleigh -> hero gift -> close-up QQxin knock -> Christmas tree / Music Box)
   if (dofPass) {
     const shipDist = camera.position.distanceTo(ship);
     const boxDist = camera.position.distanceTo(dropped.g.position);
@@ -4758,6 +4962,8 @@ play.onclick = () => {
   qqxinAct.arrived = true;
   qqxinAct.endAt = -99;
   qqxinAct.actionFired = false;
+  globeZoomTarget = 0;
+  globeZoom = 0;
   closeGiftCard();
   for (const bg of baseGifts) { bg.opened = false; bg.openProgress = 0; bg.nudgeTime = -99; }
   for (const l of lanternPool) { l.active = false; l.g.visible = false; }
@@ -4782,6 +4988,11 @@ renderer.domElement.addEventListener('keydown', event => {
   event.preventDefault();
   viewerVelocity += event.key === 'ArrowLeft' ? 0.042 : -0.042;
 });
+renderer.domElement.addEventListener('wheel', event => {
+  if (elapsed < duration) return;
+  event.preventDefault();
+  globeZoomTarget = clamp(globeZoomTarget + Math.sign(event.deltaY) * 0.14, -0.92, 0.25);
+}, { passive: false });
 
 function syncAudio() {
   const time = currentTime();
@@ -4921,7 +5132,8 @@ Promise.all([
   readModel('lamp'),
   readModel('qqxin'),
   readModel('snowman'),
-]).then(([santa, reindeer, sleighModel, giftBase, giftLid, pine, fir, boulder, chalet, pier, lamp, qqxin, snowman]) => {
+  readModel('musicBox'),
+]).then(([santa, reindeer, sleighModel, giftBase, giftLid, pine, fir, boulder, chalet, pier, lamp, qqxin, snowman, musicBox]) => {
   prepareScultaSleigh(sleighModel);
   swapGiftGeometry(dropped, giftBase, giftLid, 1.04, purple, satin);
   for (const bg of baseGifts) {
@@ -4936,6 +5148,7 @@ Promise.all([
   prepareScultaLamps(lamp);
   prepareQQxin(qqxin);
   prepareSnowman(snowman);
+  prepareMusicBox(musicBox);
   assetsReady = true;
   if (sealCta) sealCta.textContent = '点击开启惊喜';
   resize();

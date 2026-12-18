@@ -1,0 +1,55 @@
+# Luxury Baroque Crystal Snow-Globe Music Box Pedestal — Sculta-Pipe (Z-up, -Y front -> +Z glTF)
+# Sized to seamlessly cradle a R=6.95 crystal dome (intersecting lake at r=5.55, z=0)
+# Features stepped mahogany/midnight-lacquer cove base, brushed-gold bezel & foot trim,
+# 16 relief gold pearls, front gold nameplate frame & animated side brass wind-up key!
+
+# 1. Stepped Baroque lacquered mahogany/midnight-velvet pedestal body (z = -2.30 to +0.02)
+pedestal_body = revolve([
+  (0.001, -2.30),
+  (6.48, -2.30),
+  (6.52, -2.02),
+  (6.24, -1.86),
+  (5.88, -1.48),
+  (5.74, -1.05),
+  (5.86, -0.58),
+  (6.05, -0.26),
+  (5.82, -0.02),
+  (0.001, -0.02),
+], segs=64) | mat("pedestal_lacquer", color=(0.11, 0.08, 0.16), roughness=0.34, metallic=0.14)
+
+# 2. Brushed-gold upper gallery bezel ring cradling the crystal snow-globe glass dome
+gold_bezel_top = [
+  torus(5.68, 0.22, segs=64, rings=18, at=(0, 0, 0.04)),
+  torus(5.96, 0.14, segs=64, rings=14, at=(0, 0, -0.22)),
+] | mat("gold_bezel", color=(0.94, 0.78, 0.44), metallic=0.92, roughness=0.22)
+
+# 3. Stepped brushed-gold lower foot trim & mid waist molding
+gold_trim_bottom = [
+  torus(6.46, 0.16, segs=64, rings=16, at=(0, 0, -2.14)),
+  torus(6.22, 0.10, segs=64, rings=12, at=(0, 0, -1.86)),
+] | mat("gold_trim", color=(0.92, 0.75, 0.42), metallic=0.90, roughness=0.24)
+
+# 4. 16 sculpted gold pearl studs adorning the Baroque waist
+gold_pearls = [
+  sphere(0.16, segs=16, at=(5.82 * cos(2 * pi * i / 16), 5.82 * sin(2 * pi * i / 16), -1.05))
+  for i in range(16)
+] | mat("gold_pearls", color=(0.97, 0.84, 0.52), metallic=0.94, roughness=0.18)
+
+# 5. Front beveled gold nameplate plaque frame (facing -Y -> +Z front in glTF)
+plaque_frame = box(2.55, 0.26, 0.96) | bevel(vertical, 0.10, segs=3) | move(0, -5.80, -1.05)
+  | mat("plaque_gold", color=(0.96, 0.81, 0.46), metallic=0.92, roughness=0.20)
+
+plaque_inset = box(2.26, 0.28, 0.70) | bevel(vertical, 0.06, segs=2) | move(0, -5.83, -1.05)
+  | mat("plaque_enamel", color=(0.14, 0.11, 0.22), roughness=0.28, metallic=0.22)
+
+# 6. Classic ornate brass music-box wind-up key on the right side (animated rotation in Three.js!)
+windup_key = [
+  # Key shaft entering the right side of the pedestal
+  cyl(0.16, 1.35, segs=20) | rot(0, 90, 0) | move(6.35, 0, -1.12),
+  # Decorative collar at the pedestal socket
+  torus(0.28, 0.08, segs=20, rings=10) | rot(0, 90, 0) | move(5.86, 0, -1.12),
+  # Twin ornate trefoil bow rings standing upright in XZ so the figure-8 music-box key silhouette shines from the front!
+  torus(0.46, 0.10, segs=24, rings=12) | rot(90, 0, 0) | move(7.12, 0, -0.68),
+  torus(0.46, 0.10, segs=24, rings=12) | rot(90, 0, 0) | move(7.12, 0, -1.56),
+  sphere(0.22, segs=16, at=(7.02, 0, -1.12)),
+] | mat("brass_key", color=(0.95, 0.79, 0.42), metallic=0.94, roughness=0.20)
