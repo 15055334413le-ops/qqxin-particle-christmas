@@ -23,18 +23,9 @@ const giftTitle = document.querySelector('#gift-title');
 const giftBody = document.querySelector('#gift-body');
 const giftClose = document.querySelector('#gift-close');
 const knockRipple = document.querySelector('#knock-ripple');
-const chibiBubble = document.querySelector('#chibi-bubble');
 const introSeal = document.querySelector('#intro-seal');
 const sealCta = document.querySelector('#seal-cta');
 let assetsReady = false;
-let bubbleTimer;
-function showChibiBubble(text, ms = 2600) {
-  if (!chibiBubble) return;
-  chibiBubble.textContent = text;
-  chibiBubble.classList.add('show');
-  clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => chibiBubble.classList.remove('show'), ms);
-}
 function triggerKnockRipple() {
   if (!knockRipple) return;
   knockRipple.classList.remove('active');
@@ -2405,34 +2396,54 @@ function reactQQxinTo(worldPos, nowSec, doHop = false, bubbleText = '') {
   qqxinTargetPitch = clamp(Math.atan2(dy, horiz) * 0.6) * -0.42;
   qqxinReactUntil = nowSec + 2.8;
   if (doHop) qqxinJumpTime = nowSec;
-  if (bubbleText) showChibiBubble(bubbleText, 2600);
 }
+
+let qqxinRig = null;
 
 function prepareQQxin(model) {
   const bounds = new T.Box3().setFromObject(model);
   const scale = 1.85 / Math.max(0.1, bounds.max.y - bounds.min.y);
-  model.scale.setScalar(scale);
-  model.position.y = -bounds.min.y * scale;
   qqxinEyes = [];
   qqxinArmParts = [];
-  model.traverse(node => {
-    if (!node.isMesh) return;
-    const name = (node.name + ' ' + (node.material?.name || '')).toLowerCase();
-    if (name.includes('eye')) {
-      // Re-center eye geometry around its own bounding box so scale.y blinks cleanly in place!
-      node.geometry = node.geometry.clone();
-      node.geometry.computeBoundingBox();
-      const ec = node.geometry.boundingBox.getCenter(V(0, 0, 0));
-      node.geometry.translate(-ec.x, -ec.y, -ec.z);
-      node.position.add(ec);
-      qqxinEyes.push(node);
-    }
-    if (name.includes('arm_r')) {
-      qqxinArmParts.push({ node, basePos: node.position.clone() });
-    }
+
+  // Build a true anatomical multi-joint skeletal rig in model-local coordinates (Y-up, +Z front)
+  const rigRoot = new T.Group();
+  rigRoot.scale.setScalar(scale);
+  rigRoot.position.y = -bounds.min.y * scale;
+
+  const pLegL = V(-0.102, 0.38, 0);
+  const pLegR = V( 0.102, 0.38, 0);
+  const pTorso = V(0, 0.56, 0);
+  const pSkirt = V(0, 0.56, 0);
+  const pArmL = V(-0.160, 0.805, 0);
+  const pArmR = V( 0.160, 0.805, 0);
+  const pHead = V(0, 0.945, 0);
+  const pHairBack = V(0, 1.24, -0.15);
+  const pSideLockL = V(-0.17, 1.30, 0.08);
+  const pSideLockR = V( 0.17, 1.30, 0.08);
+
+  const legL = new T.Group(); legL.position.copy(pLegL); rigRoot.add(legL);
+  const legR = new T.Group(); legR.position.copy(pLegR); rigRoot.add(legR);
+  const torso = new T.Group(); torso.position.copy(pTorso); rigRoot.add(torso);
+  const skirt = new T.Group(); skirt.position.set(0, 0, 0); torso.add(skirt);
+  const armL = new T.Group(); armL.position.copy(pArmL).sub(pTorso); torso.add(armL);
+  const armR = new T.Group(); armR.position.copy(pArmR).sub(pTorso); torso.add(armR);
+  const head = new T.Group(); head.position.copy(pHead).sub(pTorso); torso.add(head);
+  const hairBack = new T.Group(); hairBack.position.copy(pHairBack).sub(pHead); head.add(hairBack);
+  const sideLockL = new T.Group(); sideLockL.position.copy(pSideLockL).sub(pHead); head.add(sideLockL);
+  const sideLockR = new T.Group(); sideLockR.position.copy(pSideLockR).sub(pHead); head.add(sideLockR);
+
+  const meshes = [];
+  model.traverse(node => { if (node.isMesh) meshes.push(node); });
+
+  for (const node of meshes) {
+    const rawName = (node.name || '').toLowerCase();
+    const matName = (node.material?.name || '').toLowerCase();
+    const name = rawName + ' ' + matName;
+
+    // Upgrade PBR materials
     if (node.material) {
       if (name.includes('hair')) {
-        // Silky anisotropic-style dark hair with subtle violet-blue moonlight sheen
         node.material = new T.MeshPhysicalMaterial({
           color: '#110d16',
           roughness: 0.28,
@@ -2443,8 +2454,7 @@ function prepareQQxin(model) {
           sheenRoughness: 0.35,
           sheenColor: new T.Color('#7466b0'),
         });
-      } else if (name.includes('sweater') || name.includes('sleeve') || name.includes('cuff_l')) {
-        // Authentic ribbed knit sweater micro-texture!
+      } else if (name.includes('sweater') || name.includes('sleeve') || name.includes('waist')) {
         node.material = new T.MeshPhysicalMaterial({
           color: '#f7f3e4',
           roughness: 0.74,
@@ -2468,7 +2478,6 @@ function prepareQQxin(model) {
         node.material.bumpMap = velvetBumpTex;
         node.material.bumpScale = 0.014;
       } else if (name.includes('skin') || name.includes('hand')) {
-        // Warm translucent Pixar-style skin subsurface tint so her face & hands glow gently in cool winter light
         node.material = new T.MeshPhysicalMaterial({
           color: '#ffe0d4',
           emissive: '#3b1812',
@@ -2487,21 +2496,65 @@ function prepareQQxin(model) {
         });
       }
     }
-  });
-  // Delicate glowing crystal snowflake hairclip perched on QQxin's right hair temple!
+
+    // Determine target joint group and pivot
+    let parentJoint = torso;
+    let pivot = pTorso;
+    if (rawName.includes('leg_l') || rawName.includes('boot_l') || rawName.includes('boot_sole_l') || rawName.includes('boot_cuff_l') || rawName.includes('boot_bow_l')) {
+      parentJoint = legL; pivot = pLegL;
+    } else if (rawName.includes('leg_r') || rawName.includes('boot_r') || rawName.includes('boot_sole_r') || rawName.includes('boot_cuff_r') || rawName.includes('boot_bow_r')) {
+      parentJoint = legR; pivot = pLegR;
+    } else if (rawName.includes('arm_l')) {
+      parentJoint = armL; pivot = pArmL;
+    } else if (rawName.includes('arm_r')) {
+      parentJoint = armR; pivot = pArmR;
+    } else if (rawName === 'skirt') {
+      parentJoint = skirt; pivot = pSkirt;
+    } else if (rawName === 'hair_back') {
+      parentJoint = hairBack; pivot = pHairBack;
+    } else if (rawName === 'side_lock_l') {
+      parentJoint = sideLockL; pivot = pSideLockL;
+    } else if (rawName === 'side_lock_r') {
+      parentJoint = sideLockR; pivot = pSideLockR;
+    } else if (
+      rawName === 'head' || rawName === 'hair_crown' || rawName === 'bangs' ||
+      rawName === 'ears' || rawName === 'earrings' || rawName === 'nose' || rawName === 'lips' ||
+      rawName.includes('eye') || rawName.includes('lash') || rawName.includes('brow') || rawName.includes('blush')
+    ) {
+      parentJoint = head; pivot = pHead;
+    }
+
+    node.geometry = node.geometry.clone();
+    if (name.includes('eye')) {
+      // Keep eye geometry centered at its own bbox so scale.y blinks cleanly inside head!
+      node.geometry.computeBoundingBox();
+      const ec = node.geometry.boundingBox.getCenter(V(0, 0, 0));
+      node.geometry.translate(-ec.x, -ec.y, -ec.z);
+      node.position.copy(ec).sub(pivot);
+      qqxinEyes.push(node);
+    } else {
+      node.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
+      node.position.set(0, 0, 0);
+    }
+    parentJoint.add(node);
+  }
+
+  // Delicate glowing crystal snowflake hairclip mounted directly onto rig.head so it tilts with her head!
   const clipGroup = new T.Group();
-  clipGroup.position.set(0.20, 1.66, 0.16);
+  clipGroup.position.set(0.16, 1.33 - pHead.y, 0.13);
   clipGroup.rotation.set(0.2, 0.5, -0.35);
   const clipMat = new T.MeshStandardMaterial({ color: '#eef6ff', emissive: '#a8d4ff', emissiveIntensity: 1.4, metalness: 0.6, roughness: 0.15 });
   for (let k = 0; k < 3; k++) {
-    const bar = new T.Mesh(new T.BoxGeometry(0.11, 0.014, 0.012), clipMat);
+    const bar = new T.Mesh(new T.BoxGeometry(0.088, 0.011, 0.010), clipMat);
     bar.rotation.z = (k * Math.PI) / 3;
     clipGroup.add(bar);
   }
-  const clipGem = new T.Mesh(new T.OctahedronGeometry(0.022, 0), gold);
+  const clipGem = new T.Mesh(new T.OctahedronGeometry(0.018, 0), gold);
   clipGroup.add(clipGem);
-  qqxinGroup.add(clipGroup);
-  qqxinGroup.add(model);
+  head.add(clipGroup);
+
+  qqxinRig = { root: rigRoot, torso, head, hairBack, sideLockL, sideLockR, skirt, armL, armR, legL, legR };
+  qqxinGroup.add(rigRoot);
 }
 
 // ============================================================
@@ -3584,41 +3637,63 @@ function render(t) {
       .addScaledVector(camUp, -1.62);
 
     if (t < leapStart) {
-      // Phase A: Peek up from beneath the bottom edge of the screen & knock twice on the glass!
-      const rise = ease(peekStart, 28.35, t);
+      // Phase A: Peek gently up from beneath the bottom edge of the screen; body stays calm while ONLY her right arm reaches forward to tap-tap the glass, then waves!
+      const rise = ease(peekStart, 28.25, t);
       qqxinCloseupBlend = rise;
-      const k1 = Math.exp(-Math.pow((t - knock1At) / 0.14, 2));
-      const k2 = Math.exp(-Math.pow((t - knock2At) / 0.14, 2));
+      const k1 = Math.exp(-Math.pow((t - knock1At) / 0.11, 2));
+      const k2 = Math.exp(-Math.pow((t - knock2At) / 0.11, 2));
       const knockPulse = Math.max(k1, k2);
       if (t >= knock1At && !knock1Fired && !manual) {
         knock1Fired = true;
         triggerKnockRipple();
         playGlassKnockSfx();
-        showChibiBubble('咚咚~ 圣诞快乐呀 ❄', 3100);
-        sparkle = { at: screenAnchor.clone().addScaledVector(camUp, 1.05).addScaledVector(camRight, 0.25), time: t };
+        sparkle = { at: screenAnchor.clone().addScaledVector(camUp, 1.02).addScaledVector(camRight, 0.24), time: t };
       }
       if (t >= knock2At && !knock2Fired && !manual) {
         knock2Fired = true;
         triggerKnockRipple();
         playGlassKnockSfx();
       }
+      // Body stays steady & gently breathing — ZERO lunging/ramming into the glass!
       const pos = screenAnchor.clone()
-        .addScaledVector(camUp, lerp(-1.25, 0.0, rise) + Math.sin(t * 4.5) * 0.025)
-        .addScaledVector(camFwd, -knockPulse * 0.18);
+        .addScaledVector(camUp, lerp(-1.25, 0.0, rise) + Math.sin(t * 2.6) * 0.018);
       qqxinGroup.position.copy(pos);
       qqxinGroup.scale.setScalar(0.88);
       qqxinGroup.lookAt(camera.position);
-      qqxinGroup.rotateZ(Math.sin(t * 2.8) * 0.075);
-      qqxinGroup.rotateX(knockPulse * 0.12);
-      // Animate right knocking/waving arm
-      const wave = t > 29.55 ? Math.sin((t - 29.55) * 14) * 0.06 : 0;
-      for (const ap of qqxinArmParts) {
-        ap.node.position.set(ap.basePos.x + wave, ap.basePos.y + knockPulse * 0.04, ap.basePos.z + knockPulse * 0.14);
+
+      if (qqxinRig) {
+        const waving = t > 29.45;
+        const armRaise = ease(28.0, 28.42, t);
+        const waveOsc = waving ? Math.sin((t - 29.45) * 11.5) * 0.28 : 0;
+        // Curious playful head tilt + gentle nod
+        qqxinRig.head.rotation.x = lerp(qqxinRig.head.rotation.x, -0.05 + Math.sin(t * 2.1) * 0.03, 0.14);
+        qqxinRig.head.rotation.y = lerp(qqxinRig.head.rotation.y, waving ? Math.sin((t - 29.45) * 3.5) * 0.12 : 0.06, 0.14);
+        qqxinRig.head.rotation.z = lerp(qqxinRig.head.rotation.z, 0.13 + Math.sin(t * 2.4) * 0.04, 0.14);
+        // Calm torso breathing
+        qqxinRig.torso.rotation.set(0, 0, Math.sin(t * 1.8) * 0.025);
+        qqxinRig.torso.scale.set(1, 1 + Math.sin(t * 2.6) * 0.014, 1);
+        // Right arm raises smoothly to tap the glass twice, then lifts to wave warmly!
+        const targetArmRX = waving ? -2.05 : (-1.45 * armRaise - knockPulse * 0.26);
+        const targetArmRZ = waving ? (-0.28 + waveOsc) : (-0.18 * armRaise);
+        qqxinRig.armR.rotation.x = lerp(qqxinRig.armR.rotation.x, targetArmRX, 0.28);
+        qqxinRig.armR.rotation.z = lerp(qqxinRig.armR.rotation.z, targetArmRZ, 0.24);
+        // Left arm rests softly slightly outward
+        qqxinRig.armL.rotation.x = lerp(qqxinRig.armL.rotation.x, -0.18 + Math.sin(t * 2.2) * 0.04, 0.14);
+        qqxinRig.armL.rotation.z = lerp(qqxinRig.armL.rotation.z, 0.16, 0.14);
+        // Legs relaxed
+        qqxinRig.legL.rotation.x = lerp(qqxinRig.legL.rotation.x, 0, 0.16);
+        qqxinRig.legR.rotation.x = lerp(qqxinRig.legR.rotation.x, 0, 0.16);
+        // Flowing hair secondary sway
+        qqxinRig.hairBack.rotation.x = lerp(qqxinRig.hairBack.rotation.x, 0.08 + Math.sin(t * 2.2) * 0.03, 0.12);
+        qqxinRig.hairBack.rotation.z = lerp(qqxinRig.hairBack.rotation.z, -qqxinRig.head.rotation.z * 0.55, 0.12);
+        qqxinRig.sideLockL.rotation.z = lerp(qqxinRig.sideLockL.rotation.z, -qqxinRig.head.rotation.z * 0.4 + Math.sin(t * 2.4) * 0.03, 0.12);
+        qqxinRig.sideLockR.rotation.z = lerp(qqxinRig.sideLockR.rotation.z, -qqxinRig.head.rotation.z * 0.4 - Math.sin(t * 2.4) * 0.03, 0.12);
+        qqxinRig.skirt.rotation.set(0, 0, 0);
       }
       qqxinLight.intensity = rise * 2.2;
       qqxinLight.position.copy(camera.position).addScaledVector(camFwd, 1.2).addScaledVector(camUp, 0.5);
     } else if (t < leapEnd) {
-      // Phase B: Graceful parabolic spin-leap from screen glass into the snowy lake beside the tree!
+      // Phase B: Graceful parabolic leap from screen glass into the snowy lake beside the tree!
       const u = clamp((t - leapStart) / (leapEnd - leapStart));
       const eu = ease(0, 1, u);
       qqxinCloseupBlend = 1 - eu;
@@ -3626,12 +3701,21 @@ function render(t) {
       pos.y += Math.sin(u * Math.PI) * 2.1;
       qqxinGroup.position.copy(pos);
       qqxinGroup.scale.setScalar(lerp(0.88, 1.0, eu));
-      qqxinGroup.rotation.set(0, 0.36 - viewerAngle * 0.35 + (1 - eu) * tau, Math.sin(u * Math.PI) * 0.15);
-      for (const ap of qqxinArmParts) ap.node.position.copy(ap.basePos);
+      qqxinGroup.rotation.set(0, 0.36 - viewerAngle * 0.35 + (1 - eu) * tau, Math.sin(u * Math.PI) * 0.12);
+      if (qqxinRig) {
+        const arc = Math.sin(u * Math.PI);
+        qqxinRig.armL.rotation.set(-0.6 * arc, 0, 0.55 * arc);
+        qqxinRig.armR.rotation.set(-0.6 * arc, 0, -0.55 * arc);
+        qqxinRig.legL.rotation.x = 0.28 * arc;
+        qqxinRig.legR.rotation.x = -0.22 * arc;
+        qqxinRig.hairBack.rotation.x = 0.38 * arc;
+        qqxinRig.head.rotation.set(0, 0, 0);
+        qqxinRig.torso.rotation.set(0.12 * arc, 0, 0);
+      }
       qqxinLight.intensity = lerp(2.2, 1.35, eu);
       qqxinLight.position.set(pos.x + 0.35, pos.y + 1.8, pos.z + 1.35);
     } else {
-      // Phase C: Alive in the winter world — walks across the frozen lake to interact with the Tree, Gifts & Snowman!
+      // Phase C: Alive in the winter world — walks with articulated limbs & interacts with the Tree, Gifts & Snowman!
       if (!qqxinStateInit) {
         qqxinStateInit = true;
         qqxinWorldPos.copy(homePos);
@@ -3644,15 +3728,7 @@ function render(t) {
       // First greeting right after Snowman materializes: QQxin trots over to greet him!
       if (t >= snowmanSummonStart + 0.45 && !snowmanGreetFired && !manual) {
         snowmanGreetFired = true;
-        commandQQxin(
-          'snowman',
-          V(smXNow - 1.18, -0.04, smZNow + 0.18),
-          V(smXNow, 1.25, smZNow),
-          t,
-          '哇，变出一只雪人啦 ⛄',
-          -1,
-          3.4
-        );
+        commandQQxin('snowman', V(smXNow - 1.18, -0.04, smZNow + 0.18), V(smXNow, 1.25, smZNow), t, '', -1, 3.4);
       }
 
       // Autonomous living cycle: every ~8.5s pick a real world interaction (gift -> tree -> snowman -> home)
@@ -3660,25 +3736,21 @@ function render(t) {
         const mode = qqxinAutoCycle % 4;
         qqxinAutoCycle++;
         if (mode === 0) {
-          // Visit one of the front visible gift boxes (indices 0, 1, 2, 3)
           const frontIndices = [1, 2, 3, 0];
           const gIdx = frontIndices[(qqxinAutoCycle >> 2) % frontIndices.length];
           const gPos = V(0, 0, 0);
           baseGifts[gIdx].g.getWorldPosition(gPos);
-          commandQQxin('gift', getGiftStandPos(gIdx), V(gPos.x, 0.5, gPos.z), t, '这个礼盒里藏着什么惊喜呢 🎁', gIdx, 3.2);
+          commandQQxin('gift', getGiftStandPos(gIdx), V(gPos.x, 0.5, gPos.z), t, '', gIdx, 3.2);
         } else if (mode === 1) {
-          // Walk to the front of the Christmas tree and cast a light-wave blessing!
-          commandQQxin('tree', V(center.x - 0.72, -0.04, center.z + 4.08), V(center.x, 3.8, center.z), t, '给圣诞树施一点星光魔法 ✨', -1, 3.5);
+          commandQQxin('tree', V(center.x - 0.72, -0.04, center.z + 4.08), V(center.x, 3.8, center.z), t, '', -1, 3.5);
         } else if (mode === 2 && snowmanGroup.visible) {
-          // Walk over to say hi to the Snowman!
-          commandQQxin('snowman', V(smXNow - 1.18, -0.04, smZNow + 0.18), V(smXNow, 1.25, smZNow), t, '雪人你好呀，一起看雪吧 ⛄', -1, 3.4);
+          commandQQxin('snowman', V(smXNow - 1.18, -0.04, smZNow + 0.18), V(smXNow, 1.25, smZNow), t, '', -1, 3.4);
         } else {
-          // Stroll back to her cozy spot beside the tree
           commandQQxin('home', homePos, V(camera.position.x, 1.35, camera.position.z), t, '', -1, 2.4);
         }
       }
 
-      // Smooth arc-preserving locomotion around the Christmas tree (never clips through r < 4.05!)
+      // Smooth arc-preserving locomotion around the Christmas tree (never clips through r < 4.02!)
       const toDestX = qqxinAct.dest.x - qqxinWorldPos.x;
       const toDestZ = qqxinAct.dest.z - qqxinWorldPos.z;
       const distToDest = Math.hypot(toDestX, toDestZ);
@@ -3692,7 +3764,6 @@ function render(t) {
         const dirZ = toDestZ / distToDest;
         qqxinWorldPos.x += dirX * step;
         qqxinWorldPos.z += dirZ * step;
-        // Soft radial repulsion so she curves cleanly around the Christmas tree instead of clipping through it
         const rx = qqxinWorldPos.x - center.x;
         const rz = qqxinWorldPos.z - center.z;
         const rad = Math.hypot(rx, rz);
@@ -3701,24 +3772,21 @@ function render(t) {
           qqxinWorldPos.x = center.x + (rx / rad) * minTreeRad;
           qqxinWorldPos.z = center.z + (rz / rad) * minTreeRad;
         }
-        qqxinWalkPhase += 0.24;
+        qqxinWalkPhase += 0.23;
         qqxinTargetYaw = Math.atan2(dirX, dirZ);
-        qqxinTargetPitch = 0.04;
+        qqxinTargetPitch = 0;
       } else if (!qqxinAct.arrived) {
         qqxinAct.arrived = true;
         qqxinAct.arriveAt = t;
         qqxinAct.endAt = t + (qqxinAct.kind === 'home' ? 2.0 : 3.4);
-        // Trigger the arrival world interaction!
         if (!qqxinAct.actionFired) {
           qqxinAct.actionFired = true;
           if (qqxinAct.kind === 'tree') {
             lightReplay = t;
             sparkle = { at: V(center.x - 0.35, 2.35, center.z + 2.65), time: t };
-            if (qqxinAct.bubble) showChibiBubble(qqxinAct.bubble, 2800);
           } else if (qqxinAct.kind === 'snowman') {
             snowmanJumpTime = t;
             sparkle = { at: V((qqxinWorldPos.x + smXNow) * 0.5, 1.35, (qqxinWorldPos.z + smZNow) * 0.5), time: t };
-            if (qqxinAct.bubble) showChibiBubble(qqxinAct.bubble, 2800);
           } else if (qqxinAct.kind === 'gift' && qqxinAct.giftIdx >= 0 && baseGifts[qqxinAct.giftIdx]) {
             const bg = baseGifts[qqxinAct.giftIdx];
             bg.nudgeTime = t;
@@ -3726,36 +3794,31 @@ function render(t) {
             bg.g.getWorldPosition(gp);
             gp.y += bg.size * 0.95;
             sparkle = { at: gp, time: t };
-            if (qqxinAct.bubble) showChibiBubble(qqxinAct.bubble, 2600);
-          } else if (qqxinAct.bubble) {
-            showChibiBubble(qqxinAct.bubble, 2400);
           }
         }
       }
 
-      // Compute desired facing direction (shortest angular wrap so she never spins awkwardly!)
+      // Shortest-angle body yaw interpolation
       const interacting = qqxinAct.arrived && t < qqxinAct.endAt && qqxinAct.kind !== 'idle' && qqxinAct.kind !== 'home';
       const reacting = t < qqxinReactUntil || interacting;
       let desiredYaw = 0.36;
-      let desiredPitch = 0;
+      let desiredHeadPitch = 0;
       if (isWalking) {
         desiredYaw = qqxinTargetYaw;
-        desiredPitch = 0.04;
+        desiredHeadPitch = 0.03;
       } else if (t < qqxinReactUntil) {
         desiredYaw = qqxinTargetYaw;
-        desiredPitch = qqxinTargetPitch;
+        desiredHeadPitch = qqxinTargetPitch;
       } else if (interacting) {
         const ldx = qqxinAct.lookAt.x - qqxinWorldPos.x;
         const ldz = qqxinAct.lookAt.z - qqxinWorldPos.z;
         const ldy = qqxinAct.lookAt.y - (qqxinWorldPos.y + 1.15);
         desiredYaw = Math.atan2(ldx, ldz);
-        desiredPitch = clamp(Math.atan2(ldy, Math.max(0.5, Math.hypot(ldx, ldz))) * 0.55) * -0.45;
+        desiredHeadPitch = clamp(Math.atan2(ldy, Math.max(0.5, Math.hypot(ldx, ldz))) * 0.55) * -0.48;
       }
-
-      // Shortest-angle yaw interpolation
       let yawDiff = ((desiredYaw - qqxinLookYaw + Math.PI * 3) % tau) - Math.PI;
       qqxinLookYaw += yawDiff * (isWalking ? 0.16 : 0.10);
-      qqxinLookPitch = lerp(qqxinLookPitch, desiredPitch, 0.10);
+      qqxinLookPitch = lerp(qqxinLookPitch, desiredHeadPitch, 0.12);
 
       // Jump / playful hop (only full spin when user clicks QQxin directly!)
       const jumpAge = t - qqxinJumpTime;
@@ -3763,30 +3826,119 @@ function render(t) {
       const jumpArc = jumping ? Math.sin((jumpAge / 0.92) * Math.PI) * 0.54 : 0;
       const jumpSpin = jumping ? ease(0, 0.92, jumpAge) * tau : 0;
 
-      // Walking bounce vs interacting bounce vs gentle beat bob
-      const walkBob = isWalking ? Math.abs(Math.sin(qqxinWalkPhase)) * 0.13 : 0;
-      const walkTilt = isWalking ? Math.sin(qqxinWalkPhase) * 0.095 : 0;
-      const interactBounce = interacting ? Math.abs(Math.sin((t - qqxinAct.arriveAt) * 5.2)) * 0.12 : 0;
-      const sway = reduced.matches ? 0 : (isWalking ? walkTilt : Math.sin(t * (reacting ? 4.2 : 2.1)) * 0.048 * (1 + beatEnergy * 0.65));
-      const bob = reduced.matches ? 0 : (isWalking ? walkBob : Math.abs(Math.sin(t * 2.1)) * 0.03 + beatEnergy * 0.036 + interactBounce);
+      const walkBob = isWalking ? Math.abs(Math.sin(qqxinWalkPhase)) * 0.095 : 0;
+      const interactBounce = interacting ? Math.abs(Math.sin((t - qqxinAct.arriveAt) * 5.0)) * 0.075 : 0;
+      const bob = reduced.matches ? 0 : (isWalking ? walkBob : Math.abs(Math.sin(t * 2.0)) * 0.018 + beatEnergy * 0.025 + interactBounce);
       const hoverBoost = qqxinHovered && elapsed >= duration ? 1.06 : 1.0;
 
       qqxinGroup.scale.setScalar(hoverBoost);
       qqxinGroup.position.set(qqxinWorldPos.x, qqxinWorldPos.y + bob + jumpArc, qqxinWorldPos.z);
-      qqxinGroup.rotation.set(qqxinLookPitch, qqxinLookYaw + jumpSpin, sway);
+      qqxinGroup.rotation.set(0, qqxinLookYaw + jumpSpin, 0);
+
+      // Drive the 10-joint hierarchical skeletal rig for lifelike motion!
+      if (qqxinRig) {
+        const wp = qqxinWalkPhase;
+        let tArmLX = -0.06, tArmLZ = 0.14;
+        let tArmRX = -0.06, tArmRZ = -0.14;
+        let tLegLX = 0, tLegRX = 0;
+        let tTorsoX = 0, tTorsoY = 0, tTorsoZ = 0;
+        let tHeadX = qqxinLookPitch, tHeadY = 0, tHeadZ = 0;
+        let tHairX = 0.06 + Math.sin(t * 1.9) * 0.03;
+        let tSkirtZ = 0;
+
+        if (jumping) {
+          const arc = Math.sin((jumpAge / 0.92) * Math.PI);
+          tArmLX = -1.6 * arc; tArmLZ = 0.5 * arc;
+          tArmRX = -1.6 * arc; tArmRZ = -0.5 * arc;
+          tLegLX = 0.35 * arc; tLegRX = -0.25 * arc;
+          tHairX = 0.36 * arc;
+          tHeadZ = 0.12 * arc;
+        } else if (isWalking) {
+          // Real alternating walking stride + opposite arm swing + hip/torso twist + trailing hair!
+          const s = Math.sin(wp);
+          tLegLX = s * 0.48;
+          tLegRX = -s * 0.48;
+          tArmLX = -s * 0.42;
+          tArmRX = s * 0.42;
+          tArmLZ = 0.15;
+          tArmRZ = -0.15;
+          tTorsoX = 0.06;
+          tTorsoY = s * 0.10;
+          tTorsoZ = s * 0.055;
+          tHeadZ = -s * 0.05;
+          tHairX = 0.20 + Math.abs(s) * 0.09;
+          tSkirtZ = -s * 0.065;
+        } else if (interacting) {
+          const it = t - qqxinAct.arriveAt;
+          if (qqxinAct.kind === 'tree') {
+            // Look up in awe & raise both arms to cast starlight magic up the tree!
+            tHeadX = -0.32;
+            tHeadZ = Math.sin(it * 2.4) * 0.08;
+            tTorsoX = -0.08;
+            tArmRX = -2.18 + Math.sin(it * 6.5) * 0.14;
+            tArmRZ = -0.28 + Math.sin(it * 5.0) * 0.16;
+            tArmLX = -1.85 + Math.cos(it * 6.5) * 0.14;
+            tArmLZ = 0.28 - Math.sin(it * 5.0) * 0.16;
+            tHairX = 0.18;
+          } else if (qqxinAct.kind === 'snowman') {
+            // Warm cheerful wave & playful head tilt greeting the Snowman!
+            tHeadZ = 0.14 + Math.sin(it * 3.2) * 0.05;
+            tTorsoZ = Math.sin(it * 3.8) * 0.05;
+            tArmRX = -2.08;
+            tArmRZ = -0.22 + Math.sin(it * 10.5) * 0.28;
+            tArmLX = -0.22;
+            tArmLZ = 0.20;
+            tHairX = 0.12 + Math.abs(Math.sin(it * 5.0)) * 0.06;
+          } else if (qqxinAct.kind === 'gift') {
+            // Lean forward curiously to peek & gently tap the gift box!
+            tTorsoX = 0.18;
+            tHeadX = 0.22;
+            tHeadZ = -0.14;
+            tArmRX = -1.18 + Math.sin(it * 8.5) * 0.20;
+            tArmRZ = -0.16;
+            tArmLX = 0.18;
+            tArmLZ = 0.22;
+            tHairX = 0.04;
+          }
+        } else {
+          // Lively idle breathing, gentle beat sway & curious head glances!
+          const beatSway = Math.sin(t * 2.0) * (0.045 + beatEnergy * 0.04);
+          tTorsoZ = beatSway;
+          tHeadY = Math.sin(t * 0.85) * 0.16;
+          tHeadZ = Math.sin(t * 1.15 + 0.6) * 0.09;
+          tArmLX = -0.08 + Math.sin(t * 2.0) * 0.06;
+          tArmRX = -0.08 - Math.sin(t * 2.0) * 0.06;
+          tArmLZ = 0.15 + Math.abs(beatSway) * 0.4;
+          tArmRZ = -0.15 - Math.abs(beatSway) * 0.4;
+          tSkirtZ = -beatSway * 0.5;
+        }
+
+        const k = 0.18;
+        qqxinRig.legL.rotation.x = lerp(qqxinRig.legL.rotation.x, tLegLX, k);
+        qqxinRig.legR.rotation.x = lerp(qqxinRig.legR.rotation.x, tLegRX, k);
+        qqxinRig.armL.rotation.x = lerp(qqxinRig.armL.rotation.x, tArmLX, k);
+        qqxinRig.armL.rotation.z = lerp(qqxinRig.armL.rotation.z, tArmLZ, k);
+        qqxinRig.armR.rotation.x = lerp(qqxinRig.armR.rotation.x, tArmRX, k);
+        qqxinRig.armR.rotation.z = lerp(qqxinRig.armR.rotation.z, tArmRZ, k);
+        qqxinRig.torso.rotation.x = lerp(qqxinRig.torso.rotation.x, tTorsoX, k);
+        qqxinRig.torso.rotation.y = lerp(qqxinRig.torso.rotation.y, tTorsoY, k);
+        qqxinRig.torso.rotation.z = lerp(qqxinRig.torso.rotation.z, tTorsoZ, k);
+        qqxinRig.torso.scale.set(1, 1 + Math.sin(t * 2.6) * 0.015, 1);
+        qqxinRig.head.rotation.x = lerp(qqxinRig.head.rotation.x, tHeadX, 0.14);
+        qqxinRig.head.rotation.y = lerp(qqxinRig.head.rotation.y, tHeadY, 0.12);
+        qqxinRig.head.rotation.z = lerp(qqxinRig.head.rotation.z, tHeadZ, 0.14);
+        qqxinRig.hairBack.rotation.x = lerp(qqxinRig.hairBack.rotation.x, tHairX, 0.12);
+        qqxinRig.hairBack.rotation.z = lerp(qqxinRig.hairBack.rotation.z, -tTorsoZ * 0.8 - tHeadZ * 0.5, 0.12);
+        qqxinRig.sideLockL.rotation.z = lerp(qqxinRig.sideLockL.rotation.z, -tHeadZ * 0.45 + Math.sin(t * 2.3) * 0.03, 0.12);
+        qqxinRig.sideLockR.rotation.z = lerp(qqxinRig.sideLockR.rotation.z, -tHeadZ * 0.45 - Math.sin(t * 2.3) * 0.03, 0.12);
+        qqxinRig.skirt.rotation.z = lerp(qqxinRig.skirt.rotation.z, tSkirtZ, 0.14);
+      }
 
       qqxinShadow.visible = true;
       qqxinShadow.position.set(qqxinWorldPos.x, 0.008, qqxinWorldPos.z);
       qqxinShadow.material.opacity = 0.62 * Math.exp(-(bob + jumpArc) * 1.4);
       qqxinShadow.scale.setScalar(1 + (bob + jumpArc) * 0.25);
 
-      // Lively waving when interacting with tree / snowman / gifts or walking!
-      const armWave = isWalking
-        ? Math.sin(qqxinWalkPhase) * 0.05
-        : (reacting ? Math.sin(t * 11.5) * 0.055 : Math.sin(t * 2.2) * 0.016);
-      for (const ap of qqxinArmParts) {
-        ap.node.position.set(ap.basePos.x + armWave, ap.basePos.y + Math.abs(armWave) * 0.55, ap.basePos.z);
-      }
       qqxinLight.intensity = 1.38 + beatEnergy * 0.45;
       qqxinLight.position.set(qqxinWorldPos.x + 0.35, 1.8, qqxinWorldPos.z + 1.35);
     }
@@ -4322,7 +4474,6 @@ play.onclick = () => {
   qqxinAct.arrived = true;
   qqxinAct.endAt = -99;
   qqxinAct.actionFired = false;
-  if (chibiBubble) chibiBubble.classList.remove('show');
   closeGiftCard();
   for (const bg of baseGifts) { bg.opened = false; bg.openProgress = 0; bg.nudgeTime = -99; }
   for (const l of lanternPool) { l.active = false; l.g.visible = false; }
