@@ -2314,20 +2314,31 @@ const baseGifts = baseGiftSpecs.map((spec, idx) => {
     delay: idx * 0.14,
     opened: false,
     openProgress: 0,
+    nudgeTime: -99,
+    ang: spec.ang,
+    dist: spec.dist,
     note: giftNotes[idx],
     index: idx,
   };
 });
 let hoveredGiftIndex = -1;
 
+// Invisible cone hit target for clicking the Christmas tree so QQxin can walk over and light it up!
+const treeHitMesh = new T.Mesh(
+  new T.ConeGeometry(3.05, 8.6, 12),
+  new T.MeshBasicMaterial({ visible: false })
+);
+treeHitMesh.position.set(center.x, 4.3, center.z);
+scene.add(treeHitMesh);
+
 // ============================================================
-// 5.4. CHIBI Q-VERSION QQ-XIN FIGURE (SCULTA 3D + BLINK & CLICK EASTER EGG)
+// 5.4. CHIBI Q-VERSION QQ-XIN FIGURE (SCULTA 3D + AUTONOMOUS WORLD INTERACTION)
 // ============================================================
-const qqxinGroup = group(scene, center.x - 3.35, -0.04, center.z + 2.15);
+const qqxinGroup = group(scene, center.x - 3.25, -0.04, center.z + 2.65);
 qqxinGroup.rotation.y = 0.36;
 qqxinGroup.visible = false;
 const qqxinLight = new T.PointLight('#fff0e8', 0, 4.2, 1.9);
-qqxinLight.position.set(center.x - 3.0, 1.8, center.z + 3.4);
+qqxinLight.position.set(center.x - 2.9, 1.8, center.z + 3.8);
 scene.add(qqxinLight);
 const qqxinHitMesh = new T.Mesh(
   new T.CapsuleGeometry(0.45, 0.95, 6, 10),
@@ -2340,22 +2351,61 @@ let qqxinArmParts = [];
 let qqxinJumpTime = -99;
 let qqxinHovered = false;
 let knock1Fired = false, knock2Fired = false, snowmanGreetFired = false;
-let qqxinLookYaw = 0;
+let qqxinLookYaw = 0.36;
 let qqxinLookPitch = 0;
 let qqxinReactUntil = -99;
-let qqxinTargetYaw = 0;
+let qqxinTargetYaw = 0.36;
 let qqxinTargetPitch = 0;
 
+// Autonomous & user-triggered walking + multi-element interaction state machine
+const qqxinWorldPos = V(center.x - 3.25, -0.04, center.z + 2.65);
+let qqxinStateInit = false;
+let qqxinWalkPhase = 0;
+let qqxinNextAutoAt = 42.5;
+let qqxinAutoCycle = 0;
+const qqxinAct = {
+  kind: 'idle',        // 'idle' | 'tree' | 'snowman' | 'gift' | 'home' | 'sky'
+  dest: V(center.x - 3.25, -0.04, center.z + 2.65),
+  lookAt: V(center.x, 2.0, center.z),
+  arrived: true,
+  arriveAt: -99,
+  endAt: -99,
+  actionFired: false,
+  giftIdx: -1,
+  bubble: '',
+};
+
+function commandQQxin(kind, dest, lookAt, nowSec, bubble = '', giftIdx = -1, holdSec = 3.6) {
+  qqxinAct.kind = kind;
+  qqxinAct.dest.copy(dest);
+  qqxinAct.lookAt.copy(lookAt);
+  qqxinAct.arrived = false;
+  qqxinAct.arriveAt = -99;
+  qqxinAct.endAt = nowSec + holdSec + 5.0;
+  qqxinAct.actionFired = false;
+  qqxinAct.giftIdx = giftIdx;
+  qqxinAct.bubble = bubble;
+  qqxinNextAutoAt = nowSec + holdSec + 8.5;
+}
+
+function getGiftStandPos(idx) {
+  const bg = baseGifts[idx];
+  const r = Math.max(4.05, bg.dist + 0.98);
+  // Clamp angle to front semicircle so she stays clearly visible to the viewer
+  const ang = bg.ang;
+  return V(center.x + Math.cos(ang) * r, -0.04, center.z + Math.sin(ang) * r);
+}
+
 function reactQQxinTo(worldPos, nowSec, doHop = false, bubbleText = '') {
-  const dx = worldPos.x - qqxinGroup.position.x;
-  const dz = worldPos.z - qqxinGroup.position.z;
-  const dy = worldPos.y - (qqxinGroup.position.y + 1.2);
+  const dx = worldPos.x - qqxinWorldPos.x;
+  const dz = worldPos.z - qqxinWorldPos.z;
+  const dy = worldPos.y - (qqxinWorldPos.y + 1.2);
   const horiz = Math.max(0.5, Math.hypot(dx, dz));
   qqxinTargetYaw = Math.atan2(dx, dz);
-  qqxinTargetPitch = clamp(Math.atan2(dy, horiz) * 0.6) * -0.45;
+  qqxinTargetPitch = clamp(Math.atan2(dy, horiz) * 0.6) * -0.42;
   qqxinReactUntil = nowSec + 2.8;
   if (doHop) qqxinJumpTime = nowSec;
-  if (bubbleText) showChibiBubble(bubbleText, 2400);
+  if (bubbleText) showChibiBubble(bubbleText, 2600);
 }
 
 function prepareQQxin(model) {
@@ -2462,7 +2512,7 @@ const snowDeepenStart = 32.1;
 const snowDeepenEnd = 35.1;
 const spiralStart = 34.7;
 const snowmanSummonStart = 36.5;
-const snowmanBaseOffset = V(1.75, -0.04, 2.55);
+const snowmanBaseOffset = V(2.18, -0.04, 3.85);
 
 const snowmanGroup = group(scene, center.x + snowmanBaseOffset.x, -0.04, center.z + snowmanBaseOffset.z);
 snowmanGroup.rotation.y = -0.42;
@@ -2791,7 +2841,7 @@ function launchFirework(nowSec, forcedHeart = false) {
   fwGeo.attributes.tint.needsUpdate = true;
   fwGeo.attributes.size.needsUpdate = true;
   fwGeo.attributes.kind.needsUpdate = true;
-  if (nowSec > 31.5 && qqxinGroup.visible) {
+  if (nowSec > 31.5 && qqxinGroup.visible && (forcedHeart || (qqxinAct.arrived && (qqxinAct.kind === 'idle' || qqxinAct.kind === 'home')))) {
     reactQQxinTo(b.apex, nowSec, false, forcedHeart ? '哇，好浪漫的爱心烟花 ❤' : '');
   }
 }
@@ -2905,7 +2955,6 @@ function openGiftCard(gift) {
   wp.y += gift.size * 0.85;
   sparkle = { at: wp, time: currentTime() };
   playGiftChimeSfx();
-  reactQQxinTo(wp, currentTime(), true);
 }
 function closeGiftCard() {
   giftModal.classList.remove('open');
@@ -3491,9 +3540,14 @@ function render(t) {
     if (bg.g.visible) {
       const hovered = hoveredGiftIndex === bg.index && elapsed >= duration;
       bg.openProgress = lerp(bg.openProgress, bg.opened ? 1 : 0, 0.11);
-      const liftHover = hovered ? 0.09 + 0.03 * Math.sin(t * 5.0) : 0;
-      bg.g.position.y = lerp(bg.g.position.y, liftHover, 0.18);
-      bg.g.scale.setScalar(pop * (hovered ? 1.08 : 1.0));
+      const nudgeAge = t - (bg.nudgeTime ?? -99);
+      const nudging = nudgeAge >= 0 && nudgeAge < 1.1;
+      const nudgeBounce = nudging ? Math.abs(Math.sin(nudgeAge * Math.PI * 3.0)) * 0.16 * (1 - nudgeAge / 1.1) : 0;
+      const nudgeTilt = nudging ? Math.sin(nudgeAge * Math.PI * 5.0) * 0.14 * (1 - nudgeAge / 1.1) : 0;
+      const liftHover = (hovered ? 0.09 + 0.03 * Math.sin(t * 5.0) : 0) + nudgeBounce;
+      bg.g.position.y = lerp(bg.g.position.y, liftHover, 0.22);
+      bg.g.rotation.z = lerp(bg.g.rotation.z, nudgeTilt, 0.28);
+      bg.g.scale.setScalar(pop * (hovered ? 1.08 : 1.0) * (1 + nudgeBounce * 0.45));
       const op = bg.openProgress;
       bg.lid.position.set(-0.22 * bg.size * op, bg.size * (0.88 + 0.52 * op), 0.16 * bg.size * op);
       bg.lid.rotation.set(-0.82 * op, 0.25 * op, 0.42 * op);
@@ -3507,12 +3561,14 @@ function render(t) {
   const leapStart = 30.25;
   const leapEnd = 31.35;
 
-  // Keep QQxin stationary on the frozen lake (she does NOT orbit when the user rotates the Christmas tree!)
-  const qOffX = narrow() ? -1.95 : -3.35;
-  const qOffZ = narrow() ? 2.85 : 2.15;
+  // Keep QQxin home spot cleanly outside the Christmas tree & gift ring
+  const qOffX = narrow() ? -1.85 : -3.25;
+  const qOffZ = narrow() ? 3.25 : 2.65;
   const homeX = center.x + qOffX;
   const homeZ = center.z + qOffZ;
   const homePos = V(homeX, -0.04, homeZ);
+  const smXNow = center.x + (narrow() ? 1.65 : snowmanBaseOffset.x);
+  const smZNow = center.z + (narrow() ? 3.95 : snowmanBaseOffset.z);
 
   let qqxinCloseupBlend = 0;
   qqxinGroup.visible = t >= peekStart;
@@ -3575,42 +3631,164 @@ function render(t) {
       qqxinLight.intensity = lerp(2.2, 1.35, eu);
       qqxinLight.position.set(pos.x + 0.35, pos.y + 1.8, pos.z + 1.35);
     } else {
-      // Phase C: Settled beside the Christmas tree — dances with beat, greets snowman, watches fireworks & lanterns!
-      if (t >= snowmanSummonStart + 0.25 && !snowmanGreetFired && !manual) {
-        snowmanGreetFired = true;
-        reactQQxinTo(snowmanGroup.position, t, true, '哇，变出一只雪人啦 ⛄');
+      // Phase C: Alive in the winter world — walks across the frozen lake to interact with the Tree, Gifts & Snowman!
+      if (!qqxinStateInit) {
+        qqxinStateInit = true;
+        qqxinWorldPos.copy(homePos);
+        qqxinAct.dest.copy(homePos);
+        qqxinAct.kind = 'idle';
+        qqxinAct.arrived = true;
+        qqxinLookYaw = 0.36;
       }
+
+      // First greeting right after Snowman materializes: QQxin trots over to greet him!
+      if (t >= snowmanSummonStart + 0.45 && !snowmanGreetFired && !manual) {
+        snowmanGreetFired = true;
+        commandQQxin(
+          'snowman',
+          V(smXNow - 1.18, -0.04, smZNow + 0.18),
+          V(smXNow, 1.25, smZNow),
+          t,
+          '哇，变出一只雪人啦 ⛄',
+          -1,
+          3.4
+        );
+      }
+
+      // Autonomous living cycle: every ~8.5s pick a real world interaction (gift -> tree -> snowman -> home)
+      if (!manual && !reduced.matches && t >= qqxinNextAutoAt && qqxinAct.arrived && t >= qqxinAct.endAt) {
+        const mode = qqxinAutoCycle % 4;
+        qqxinAutoCycle++;
+        if (mode === 0) {
+          // Visit one of the front visible gift boxes (indices 0, 1, 2, 3)
+          const frontIndices = [1, 2, 3, 0];
+          const gIdx = frontIndices[(qqxinAutoCycle >> 2) % frontIndices.length];
+          const gPos = V(0, 0, 0);
+          baseGifts[gIdx].g.getWorldPosition(gPos);
+          commandQQxin('gift', getGiftStandPos(gIdx), V(gPos.x, 0.5, gPos.z), t, '这个礼盒里藏着什么惊喜呢 🎁', gIdx, 3.2);
+        } else if (mode === 1) {
+          // Walk to the front of the Christmas tree and cast a light-wave blessing!
+          commandQQxin('tree', V(center.x - 0.72, -0.04, center.z + 4.08), V(center.x, 3.8, center.z), t, '给圣诞树施一点星光魔法 ✨', -1, 3.5);
+        } else if (mode === 2 && snowmanGroup.visible) {
+          // Walk over to say hi to the Snowman!
+          commandQQxin('snowman', V(smXNow - 1.18, -0.04, smZNow + 0.18), V(smXNow, 1.25, smZNow), t, '雪人你好呀，一起看雪吧 ⛄', -1, 3.4);
+        } else {
+          // Stroll back to her cozy spot beside the tree
+          commandQQxin('home', homePos, V(camera.position.x, 1.35, camera.position.z), t, '', -1, 2.4);
+        }
+      }
+
+      // Smooth arc-preserving locomotion around the Christmas tree (never clips through r < 4.05!)
+      const toDestX = qqxinAct.dest.x - qqxinWorldPos.x;
+      const toDestZ = qqxinAct.dest.z - qqxinWorldPos.z;
+      const distToDest = Math.hypot(toDestX, toDestZ);
+      let isWalking = false;
+
+      if (!qqxinAct.arrived && distToDest > 0.08) {
+        isWalking = true;
+        const speed = 1.65;
+        const step = Math.min(distToDest, speed * 0.0167);
+        const dirX = toDestX / distToDest;
+        const dirZ = toDestZ / distToDest;
+        qqxinWorldPos.x += dirX * step;
+        qqxinWorldPos.z += dirZ * step;
+        // Soft radial repulsion so she curves cleanly around the Christmas tree instead of clipping through it
+        const rx = qqxinWorldPos.x - center.x;
+        const rz = qqxinWorldPos.z - center.z;
+        const rad = Math.hypot(rx, rz);
+        const minTreeRad = 4.02;
+        if (rad < minTreeRad && rad > 0.01) {
+          qqxinWorldPos.x = center.x + (rx / rad) * minTreeRad;
+          qqxinWorldPos.z = center.z + (rz / rad) * minTreeRad;
+        }
+        qqxinWalkPhase += 0.24;
+        qqxinTargetYaw = Math.atan2(dirX, dirZ);
+        qqxinTargetPitch = 0.04;
+      } else if (!qqxinAct.arrived) {
+        qqxinAct.arrived = true;
+        qqxinAct.arriveAt = t;
+        qqxinAct.endAt = t + (qqxinAct.kind === 'home' ? 2.0 : 3.4);
+        // Trigger the arrival world interaction!
+        if (!qqxinAct.actionFired) {
+          qqxinAct.actionFired = true;
+          if (qqxinAct.kind === 'tree') {
+            lightReplay = t;
+            sparkle = { at: V(center.x - 0.35, 2.35, center.z + 2.65), time: t };
+            if (qqxinAct.bubble) showChibiBubble(qqxinAct.bubble, 2800);
+          } else if (qqxinAct.kind === 'snowman') {
+            snowmanJumpTime = t;
+            sparkle = { at: V((qqxinWorldPos.x + smXNow) * 0.5, 1.35, (qqxinWorldPos.z + smZNow) * 0.5), time: t };
+            if (qqxinAct.bubble) showChibiBubble(qqxinAct.bubble, 2800);
+          } else if (qqxinAct.kind === 'gift' && qqxinAct.giftIdx >= 0 && baseGifts[qqxinAct.giftIdx]) {
+            const bg = baseGifts[qqxinAct.giftIdx];
+            bg.nudgeTime = t;
+            const gp = V(0, 0, 0);
+            bg.g.getWorldPosition(gp);
+            gp.y += bg.size * 0.95;
+            sparkle = { at: gp, time: t };
+            if (qqxinAct.bubble) showChibiBubble(qqxinAct.bubble, 2600);
+          } else if (qqxinAct.bubble) {
+            showChibiBubble(qqxinAct.bubble, 2400);
+          }
+        }
+      }
+
+      // Compute desired facing direction (shortest angular wrap so she never spins awkwardly!)
+      const interacting = qqxinAct.arrived && t < qqxinAct.endAt && qqxinAct.kind !== 'idle' && qqxinAct.kind !== 'home';
+      const reacting = t < qqxinReactUntil || interacting;
+      let desiredYaw = 0.36;
+      let desiredPitch = 0;
+      if (isWalking) {
+        desiredYaw = qqxinTargetYaw;
+        desiredPitch = 0.04;
+      } else if (t < qqxinReactUntil) {
+        desiredYaw = qqxinTargetYaw;
+        desiredPitch = qqxinTargetPitch;
+      } else if (interacting) {
+        const ldx = qqxinAct.lookAt.x - qqxinWorldPos.x;
+        const ldz = qqxinAct.lookAt.z - qqxinWorldPos.z;
+        const ldy = qqxinAct.lookAt.y - (qqxinWorldPos.y + 1.15);
+        desiredYaw = Math.atan2(ldx, ldz);
+        desiredPitch = clamp(Math.atan2(ldy, Math.max(0.5, Math.hypot(ldx, ldz))) * 0.55) * -0.45;
+      }
+
+      // Shortest-angle yaw interpolation
+      let yawDiff = ((desiredYaw - qqxinLookYaw + Math.PI * 3) % tau) - Math.PI;
+      qqxinLookYaw += yawDiff * (isWalking ? 0.16 : 0.10);
+      qqxinLookPitch = lerp(qqxinLookPitch, desiredPitch, 0.10);
+
+      // Jump / playful hop (only full spin when user clicks QQxin directly!)
       const jumpAge = t - qqxinJumpTime;
-      const jumping = jumpAge >= 0 && jumpAge < 0.95;
-      const jumpArc = jumping ? Math.sin((jumpAge / 0.95) * Math.PI) * 0.58 : 0;
-      const jumpSpin = jumping ? ease(0, 0.95, jumpAge) * tau : 0;
-      const reacting = t < qqxinReactUntil;
-      const sway = reduced.matches ? 0 : Math.sin(t * (reacting ? 4.2 : 2.1)) * 0.048 * (1 + beatEnergy * 0.7);
-      const bob = reduced.matches ? 0 : Math.abs(Math.sin(t * 2.1)) * 0.032 + beatEnergy * 0.04;
+      const jumping = jumpAge >= 0 && jumpAge < 0.92;
+      const jumpArc = jumping ? Math.sin((jumpAge / 0.92) * Math.PI) * 0.54 : 0;
+      const jumpSpin = jumping ? ease(0, 0.92, jumpAge) * tau : 0;
+
+      // Walking bounce vs interacting bounce vs gentle beat bob
+      const walkBob = isWalking ? Math.abs(Math.sin(qqxinWalkPhase)) * 0.13 : 0;
+      const walkTilt = isWalking ? Math.sin(qqxinWalkPhase) * 0.095 : 0;
+      const interactBounce = interacting ? Math.abs(Math.sin((t - qqxinAct.arriveAt) * 5.2)) * 0.12 : 0;
+      const sway = reduced.matches ? 0 : (isWalking ? walkTilt : Math.sin(t * (reacting ? 4.2 : 2.1)) * 0.048 * (1 + beatEnergy * 0.65));
+      const bob = reduced.matches ? 0 : (isWalking ? walkBob : Math.abs(Math.sin(t * 2.1)) * 0.03 + beatEnergy * 0.036 + interactBounce);
       const hoverBoost = qqxinHovered && elapsed >= duration ? 1.06 : 1.0;
 
-      const baseYaw = 0.36;
-      const desiredYaw = reacting ? qqxinTargetYaw : baseYaw;
-      const desiredPitch = reacting ? qqxinTargetPitch : 0;
-      qqxinLookYaw = lerp(qqxinLookYaw, desiredYaw, 0.08);
-      qqxinLookPitch = lerp(qqxinLookPitch, desiredPitch, 0.08);
-
       qqxinGroup.scale.setScalar(hoverBoost);
-      qqxinGroup.position.set(homePos.x, homePos.y + bob + jumpArc, homePos.z);
+      qqxinGroup.position.set(qqxinWorldPos.x, qqxinWorldPos.y + bob + jumpArc, qqxinWorldPos.z);
       qqxinGroup.rotation.set(qqxinLookPitch, qqxinLookYaw + jumpSpin, sway);
 
       qqxinShadow.visible = true;
-      qqxinShadow.position.set(homePos.x, 0.008, homePos.z);
+      qqxinShadow.position.set(qqxinWorldPos.x, 0.008, qqxinWorldPos.z);
       qqxinShadow.material.opacity = 0.62 * Math.exp(-(bob + jumpArc) * 1.4);
       qqxinShadow.scale.setScalar(1 + (bob + jumpArc) * 0.25);
 
-      // Lively subtle waving when reacting to snowman / fireworks / gifts
-      const reactWave = reacting ? Math.sin(t * 12) * 0.045 : Math.sin(t * 2.2) * 0.015;
+      // Lively waving when interacting with tree / snowman / gifts or walking!
+      const armWave = isWalking
+        ? Math.sin(qqxinWalkPhase) * 0.05
+        : (reacting ? Math.sin(t * 11.5) * 0.055 : Math.sin(t * 2.2) * 0.016);
       for (const ap of qqxinArmParts) {
-        ap.node.position.set(ap.basePos.x + reactWave, ap.basePos.y + Math.abs(reactWave) * 0.5, ap.basePos.z);
+        ap.node.position.set(ap.basePos.x + armWave, ap.basePos.y + Math.abs(armWave) * 0.55, ap.basePos.z);
       }
-      qqxinLight.intensity = 1.35 + beatEnergy * 0.45;
-      qqxinLight.position.set(homePos.x + 0.35, 1.8, homePos.z + 1.35);
+      qqxinLight.intensity = 1.38 + beatEnergy * 0.45;
+      qqxinLight.position.set(qqxinWorldPos.x + 0.35, 1.8, qqxinWorldPos.z + 1.35);
     }
 
     // Natural periodic blinking every ~3.6s
@@ -3867,8 +4045,8 @@ function render(t) {
   }, snowDeepen > 0.005);
 
   // Act 3 (34.7s -> 38.6s): 4 intertwined spiraling columns of upward snowflakes summoning the stationary 3D Snowman!
-  const smOffX = narrow() ? 1.55 : snowmanBaseOffset.x;
-  const smOffZ = narrow() ? 2.75 : snowmanBaseOffset.z;
+  const smOffX = narrow() ? 1.65 : snowmanBaseOffset.x;
+  const smOffZ = narrow() ? 3.95 : snowmanBaseOffset.z;
   const smX = center.x + smOffX;
   const smZ = center.z + smOffZ;
   const spAge = t - spiralStart;
@@ -3913,9 +4091,12 @@ function render(t) {
     const sway = reduced.matches ? 0 : Math.sin(t * 2.0 + 1.2) * 0.055 * (1 + beatEnergy * 0.65);
     const bob = reduced.matches ? 0 : Math.abs(Math.sin(t * 2.0 + 1.2)) * 0.025 + beatEnergy * 0.035;
     const hoverBoost = snowmanHovered && elapsed >= duration ? 1.07 : 1.0;
+    // Turn warmly toward QQxin when she walks over to greet him!
+    const qqVisit = qqxinAct.kind === 'snowman' && qqxinAct.arrived && t < qqxinAct.endAt;
+    const smBaseYaw = qqVisit ? Math.atan2(qqxinWorldPos.x - smX, qqxinWorldPos.z - smZ) : -0.45;
     snowmanGroup.scale.setScalar(smPop * hoverBoost);
     snowmanGroup.position.set(smX, -0.04 + bob + jumpArc, smZ);
-    snowmanGroup.rotation.set(0, -0.42 + summonSpin + jumpSpin, sway);
+    snowmanGroup.rotation.set(0, smBaseYaw + summonSpin + jumpSpin, sway);
     snowmanLight.intensity = smPop * (1.35 + beatEnergy * 0.5) + (spActive ? 1.4 : 0);
     snowmanLight.position.set(smX - 0.35, 1.8, smZ + 1.35);
     snowmanShadow.visible = true;
@@ -4047,6 +4228,7 @@ renderer.domElement.addEventListener('pointerup', event => {
     snowmanJumpTime = nowSec;
     const wp = V(0, 0, 0);
     snowmanGroup.getWorldPosition(wp);
+    commandQQxin('snowman', V(wp.x - 1.18, -0.04, wp.z + 0.18), V(wp.x, 1.25, wp.z), nowSec, '雪人你好呀 ⛄', -1, 3.4);
     wp.y += 1.5;
     sparkle = { at: wp, time: nowSec };
     playGiftChimeSfx();
@@ -4060,7 +4242,20 @@ renderer.domElement.addEventListener('pointerup', event => {
   const giftHits = ray.intersectObjects(baseGiftHitTargets, false);
   if (giftHits.length) {
     const idx = giftHits[0].object.userData.giftIndex;
-    if (baseGifts[idx]) openGiftCard(baseGifts[idx]);
+    if (baseGifts[idx]) {
+      const nowSec = currentTime();
+      const gp = V(0, 0, 0);
+      baseGifts[idx].g.getWorldPosition(gp);
+      commandQQxin('gift', getGiftStandPos(idx), V(gp.x, 0.5, gp.z), nowSec, '拆开礼物啦 🎁', idx, 3.0);
+      openGiftCard(baseGifts[idx]);
+    }
+    return;
+  }
+  // 1.5. Check if clicking the Christmas tree itself -> QQxin walks over and lights up the tree!
+  if (ray.intersectObject(treeHitMesh, false).length) {
+    const nowSec = currentTime();
+    commandQQxin('tree', V(center.x - 0.72, -0.04, center.z + 4.08), V(center.x, 3.8, center.z), nowSec, '点亮圣诞树的星光 ✨', -1, 3.5);
+    playGiftChimeSfx();
     return;
   }
   // 2. Otherwise release a glowing wish lantern + stardust burst in the night sky
@@ -4120,9 +4315,16 @@ play.onclick = () => {
   snowmanGreetFired = false;
   snowWaveSfxFired = false;
   qqxinReactUntil = -99;
+  qqxinStateInit = false;
+  qqxinNextAutoAt = 42.5;
+  qqxinAutoCycle = 0;
+  qqxinAct.kind = 'idle';
+  qqxinAct.arrived = true;
+  qqxinAct.endAt = -99;
+  qqxinAct.actionFired = false;
   if (chibiBubble) chibiBubble.classList.remove('show');
   closeGiftCard();
-  for (const bg of baseGifts) { bg.opened = false; bg.openProgress = 0; }
+  for (const bg of baseGifts) { bg.opened = false; bg.openProgress = 0; bg.nudgeTime = -99; }
   for (const l of lanternPool) { l.active = false; l.g.visible = false; }
   for (const b of fwBursts) { b.active = false; }
   sync();
